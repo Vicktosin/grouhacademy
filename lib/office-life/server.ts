@@ -53,6 +53,7 @@ async function internContext(userId: string) {
     level: application.level,
     track: application.program.name,
     cohort: application.cohort,
+    selfPaced: !application.cohort && Boolean(application.selfPacedStartDate),
     // Self-paced: workday N opens with week N of their tasks.
     openWeek: !application.cohort && application.selfPacedStartDate ? await openWeekFor(application.id, userId) : 0,
     you,
@@ -142,6 +143,8 @@ export async function officeLifeOverview(userId: string, preview: boolean) {
   return {
     enrolled: true as const,
     hasCohort: Boolean(context.cohort),
+    // Self-paced interns have no cohort but do have workdays.
+    selfPaced: context.selfPaced,
     cohort: context.cohort?.name ?? null,
     level: context.level.name,
     you: context.you,

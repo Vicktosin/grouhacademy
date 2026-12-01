@@ -10,6 +10,8 @@ export default function OfficeLifeTaskStatus({ task }: { task: InternshipTaskIte
   const done = info.state === "COMPLETED";
   const closed = !done && info.window === "CLOSED";
   const upcoming = !done && info.window === "UPCOMING";
+  // Self-paced: no dates; the workday unlocks with its week of tasks.
+  const pacedLocked = !done && !info.opensLabel && task.window === "UPCOMING";
   const tone = done
     ? "bg-emerald-100 text-emerald-700"
     : info.state === "IN_PROGRESS"
@@ -33,7 +35,7 @@ export default function OfficeLifeTaskStatus({ task }: { task: InternshipTaskIte
         </div>
       ) : (
         <p className="mt-2 text-[11px] text-slate-500">
-          This workday&apos;s times appear once you&apos;re placed in a cohort.
+          No fixed dates: you go at your own pace.
         </p>
       )}
       <p className="mt-2 text-[11px] leading-5 text-slate-600">
@@ -43,7 +45,9 @@ export default function OfficeLifeTaskStatus({ task }: { task: InternshipTaskIte
             ? `You finished this workday${info.completedLabel ? ` on ${info.completedLabel} (WAT)` : ""}, so your task was submitted automatically.`
             : closed
               ? `This workday closed on ${info.dueLabel} (WAT) before you finished it, so this task can no longer be completed.`
-              : upcoming
+              : pacedLocked
+                ? `This workday opens when you finish Week ${info.day - 1} on this page.`
+                : upcoming
                 ? `This workday hasn't opened yet. You can start it from ${info.opensLabel} (WAT).`
                 : "Finish every step of this workday in Office Life. Your task is then submitted and accepted for you: there's nothing to type here."}
       </p>

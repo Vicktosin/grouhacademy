@@ -61,6 +61,7 @@ export async function GET() {
     const empty: InternshipTaskListResponse = {
       hasProgram: false,
       hasCohort: false,
+      selfPaced: false,
       tasks: [],
       stats: {
         pending: 0,
@@ -106,6 +107,7 @@ export async function GET() {
   const response: InternshipTaskListResponse = {
     hasProgram: true,
     hasCohort: Boolean(context.cohortId),
+    selfPaced: isSelfPacedNow(context),
     tasks,
     stats,
     alerts: notifications.map((notification) => ({

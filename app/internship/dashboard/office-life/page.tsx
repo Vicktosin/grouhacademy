@@ -85,7 +85,7 @@ function OfficeLifePageContent() {
             </p>
           ) : !overview.enrolled ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-[0_8px_24px_rgba(28,29,82,0.09)]">Office Life opens once you&apos;re admitted to a track.</p>
-          ) : !overview.hasCohort ? (
+          ) : !overview.hasCohort && !overview.selfPaced ? (
             <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-[0_8px_24px_rgba(28,29,82,0.09)]">Office Life opens once you&apos;re placed in a cohort.</p>
           ) : (
             <>

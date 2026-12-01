@@ -82,6 +82,8 @@ export type InternshipTaskListResponse = {
   hasProgram: boolean;
   /** False when the intern has not been placed in a cohort yet. */
   hasCohort: boolean;
+  /** Learning at their own pace: no cohort, tasks from the Task Library. */
+  selfPaced: boolean;
   tasks: InternshipTaskItem[];
   stats: {
     pending: number;

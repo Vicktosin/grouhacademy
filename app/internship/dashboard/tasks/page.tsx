@@ -105,8 +105,10 @@ export default function TasksPage() {
           <h1 className="text-3xl font-bold tracking-tight">My Tasks</h1>
           <p className="mt-2 text-xs text-[#14204f]/75">
             Work from the top down. Each week has a main task, a Practice Lab and
-            an Office Life day. Group tasks are submitted once by your group
-            leader.
+            an Office Life day.{" "}
+            {data?.selfPaced
+              ? "You're learning at your own pace: finish a week to open the next."
+              : "Group tasks are submitted once by your group leader."}
           </p>
         </section>
 
@@ -127,14 +129,14 @@ export default function TasksPage() {
           />
         )}
 
-        {!error && !loading && data?.hasProgram && !data.hasCohort && (
+        {!error && !loading && data?.hasProgram && !data.hasCohort && !data.selfPaced && (
           <EmptyState
             title="You haven't been placed in a cohort yet"
             text="Your tasks will appear here once the academy team adds you to a cohort."
           />
         )}
 
-        {!error && !loading && data?.hasProgram && data.hasCohort && (
+        {!error && !loading && data?.hasProgram && (data.hasCohort || data.selfPaced) && (
           <>
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(250px,0.72fr)]">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -148,16 +150,19 @@ export default function TasksPage() {
                   linkClass="text-[#1C1D52]"
                   onView={() => showTasks("INDIVIDUAL")}
                 />
-                <SummaryCard
-                  icon={<Users className="h-4 w-4" />}
-                  iconClass="bg-[#e8f7eb] text-[#5FBB46]"
-                  badgeClass="bg-[#5FBB46]"
-                  count={data.stats.activeGroup}
-                  title="Group Tasks"
-                  text="Your group leader submits these"
-                  linkClass="text-[#5FBB46]"
-                  onView={() => showTasks("GROUP")}
-                />
+                {/* Self-paced interns work alone: no group tasks. */}
+                {!data.selfPaced && (
+                  <SummaryCard
+                    icon={<Users className="h-4 w-4" />}
+                    iconClass="bg-[#e8f7eb] text-[#5FBB46]"
+                    badgeClass="bg-[#5FBB46]"
+                    count={data.stats.activeGroup}
+                    title="Group Tasks"
+                    text="Your group leader submits these"
+                    linkClass="text-[#5FBB46]"
+                    onView={() => showTasks("GROUP")}
+                  />
+                )}
                 <div className="grid grid-cols-3 gap-3 sm:col-span-2">
                   {(
                     [
