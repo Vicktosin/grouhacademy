@@ -21,6 +21,41 @@ export {
 
 type Tx = Prisma.TransactionClient;
 
+// A task belongs to a cohort, a self-paced intern's application, or a group
+// pool (lib/intern-tasks). Achievements need its level and the set of tasks it
+// counts with, whichever of the three it is.
+const LEVEL = { select: { levelId: true, level: { select: { name: true } } } } as const;
+const TASK_OWNER = {
+  cohortId: true,
+  applicationId: true,
+  poolId: true,
+  cohort: LEVEL,
+  application: LEVEL,
+  pool: LEVEL,
+} as const;
+
+type TaskOwner = {
+  cohortId: string | null;
+  applicationId: string | null;
+  poolId: string | null;
+  cohort: { levelId: string; level: { name: string } } | null;
+  application: { levelId: string; level: { name: string } } | null;
+  pool: { levelId: string; level: { name: string } } | null;
+};
+
+/** The task's level, its siblings (the tasks it counts with) and a key for them; null if it has no owner. */
+function taskOwner(task: TaskOwner) {
+  const owner = task.cohort ?? task.application ?? task.pool;
+  if (!owner) return null;
+  // Cohort keys stay the bare cohort id, as before, so nothing is awarded twice.
+  const [key, siblings]: [string, Prisma.InternshipTaskWhereInput] = task.cohortId
+    ? [task.cohortId, { cohortId: task.cohortId }]
+    : task.applicationId
+      ? [`self:${task.applicationId}`, { applicationId: task.applicationId }]
+      : [`pool:${task.poolId}`, { poolId: task.poolId }];
+  return { levelId: owner.levelId, level: owner.level.name, key, siblings };
+}
+
 type AchievementEvent = AchievementFacts & {
   userId: string;
   programId: string;
@@ -115,8 +150,7 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
           title: true,
           maxScore: true,
           opensWeek: true,
-          cohortId: true,
-          cohort: { select: { levelId: true, level: { select: { name: true } } } },
+          ...TASK_OWNER,
           module: { select: { programId: true, program: { select: { name: true } } } },
         },
       },
@@ -124,15 +158,17 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
   });
   if (!submission || submission.status !== "ACCEPTED") return;
   const { task } = submission;
+  const owner = taskOwner(task);
+  if (!owner) return;
   const percent = submission.score === null || task.maxScore <= 0
     ? null
     : Math.round((submission.score / task.maxScore) * 100);
   const base = {
     userId,
     programId: task.module.programId,
-    levelId: task.cohort!.levelId,
+    levelId: owner.levelId,
     track: task.module.program.name,
-    level: task.cohort!.level.name,
+    level: owner.level,
     taskTitle: task.title,
     scorePercent: percent,
     accomplishment: {
@@ -163,7 +199,7 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
   const weekDefinitions = await activeDefinitions(tx, "WEEK_COMPLETE", base.programId, base.levelId);
   if (weekDefinitions.some((definition) => meetsConditions(conditionsFor(definition), { weekNumber: task.opensWeek }))) {
     const weekTasks = await tx.internshipTask.findMany({
-      where: { cohortId: task.cohortId, opensWeek: task.opensWeek },
+      where: { ...owner.siblings, opensWeek: task.opensWeek },
       select: { id: true },
     });
     const accepted = await tx.taskSubmission.findMany({
@@ -175,7 +211,7 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
       await awardForEvent(tx, {
         ...base,
         trigger: "WEEK_COMPLETE",
-        activityKey: `week:${task.cohortId}:${task.opensWeek}`,
+        activityKey: `week:${owner.key}:${task.opensWeek}`,
         weekNumber: task.opensWeek,
         accomplishment: { ...base.accomplishment, taskTitle: `Every Week ${task.opensWeek} task done` },
       });
@@ -185,7 +221,7 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
   const countDefinitions = await activeDefinitions(tx, "TASK_COUNT", base.programId, base.levelId);
   if (countDefinitions.length) {
     const done = await tx.taskSubmission.findMany({
-      where: { task: { cohortId: task.cohortId }, ...acceptedBy },
+      where: { task: owner.siblings, ...acceptedBy },
       select: { taskId: true },
       distinct: ["taskId"],
     });
@@ -193,7 +229,7 @@ export async function awardTaskAchievements(tx: Tx, userId: string, submissionId
       ...base,
       trigger: "TASK_COUNT",
       taskCount: done.length,
-      activityKey: `task-count:${task.cohortId}`,
+      activityKey: `task-count:${owner.key}`,
       accomplishment: { ...base.accomplishment, taskTitle: `${done.length} tasks accepted` },
     });
   }
@@ -211,9 +247,8 @@ export async function awardTaskSubmittedAchievements(tx: Tx, submissionId: strin
         select: {
           id: true,
           title: true,
-          cohortId: true,
           opensWeek: true,
-          cohort: { select: { levelId: true, level: { select: { name: true } } } },
+          ...TASK_OWNER,
           module: { select: { programId: true, program: { select: { name: true } } } },
         },
       },
@@ -221,12 +256,14 @@ export async function awardTaskSubmittedAchievements(tx: Tx, submissionId: strin
   });
   if (!submission) return;
   const { task } = submission;
+  const owner = taskOwner(task);
+  if (!owner) return;
   const interns = submission.groupId ? submission.participants.map((p) => p.userId) : [submission.userId];
   for (const userId of interns) {
     // Tasks they've handed in this cohort (alone or with their group).
     const handedIn = await tx.taskSubmission.findMany({
       where: {
-        task: { cohortId: task.cohortId },
+        task: owner.siblings,
         status: { not: "DRAFT" },
         OR: [{ userId }, { participants: { some: { userId } } }],
       },
@@ -236,11 +273,11 @@ export async function awardTaskSubmittedAchievements(tx: Tx, submissionId: strin
     await awardForEvent(tx, {
       userId,
       programId: task.module.programId,
-      levelId: task.cohort!.levelId,
+      levelId: owner.levelId,
       track: task.module.program.name,
-      level: task.cohort!.level.name,
+      level: owner.level,
       trigger: "TASK_SUBMITTED",
-      activityKey: `submitted:${task.cohortId}`,
+      activityKey: `submitted:${owner.key}`,
       taskTitle: task.title,
       taskCount: handedIn.length,
       accomplishment: { taskTitle: `Submitted: ${task.title}`, week: task.opensWeek },
