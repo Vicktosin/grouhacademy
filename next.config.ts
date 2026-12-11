@@ -79,6 +79,15 @@ const securityHeaders = [
     : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]),
 ];
 
+// Remote MCP agents look for these at the site root (RFC 9728 / RFC 8414),
+// with or without the endpoint's path appended.
+const mcpGatewayRewrites = [
+  { source: "/.well-known/oauth-protected-resource", destination: "/api/mcp/oauth/resource" },
+  { source: "/.well-known/oauth-protected-resource/api/mcp", destination: "/api/mcp/oauth/resource" },
+  { source: "/.well-known/oauth-authorization-server", destination: "/api/mcp/oauth/metadata" },
+  { source: "/.well-known/oauth-authorization-server/api/mcp", destination: "/api/mcp/oauth/metadata" },
+];
+
 const nextConfig: NextConfig = {
   // The backend simulator's worker thread reads these on submit (they're
   // traced already; this makes sure they're always deployed).
@@ -155,7 +164,8 @@ const nextConfig: NextConfig = {
       beforeFiles: isDomainMoveActive()
         ? [{ source: "/sw.js", has: [OLD_HOST_CONDITION], destination: "/sw-retire.js" }]
         : [],
-      afterFiles: [],
+      // OAuth discovery for the MCP gateway (app/api/mcp, lib/mcp-gateway.ts).
+      afterFiles: mcpGatewayRewrites,
       fallback: [],
     };
   },
