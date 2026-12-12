@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/route-guards";
 import { getPrisma } from "@/lib/prisma";
 import { getAcceptanceFee, getEntryLevel } from "@/lib/internship-levels";
+import { checkoutAffiliateSplit, type AffiliateSplitSnapshot } from "@/lib/affiliates";
 
 function callbackUrl(request: Request) {
   return new URL(
@@ -105,8 +106,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const reference = `acceptance_${application.id}_${Date.now()}`;
+    // The random part keeps two taps in the same millisecond apart. The
+    // "acceptance_<applicationId>_" prefix is what settlement matches on.
+    const reference = `acceptance_${application.id}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const amountKobo = acceptanceFee * 100;
+
+    // Affiliate split, decided here on the server from who the buyer was
+    // credited to at sign-up; nothing from the browser is used.
+    let affiliate = await checkoutAffiliateSplit(userId, amountKobo).catch((error) => {
+      console.error("Affiliate split lookup failed; continuing without a split:", error instanceof Error ? error.message : error);
+      return null;
+    });
 
     // Persist the pending record before sending the user to Paystack. This
     // gives verification an account-owned reference to settle and preserves
@@ -120,6 +130,7 @@ export async function POST(request: Request) {
         amount: acceptanceFee,
         currency: "NGN",
         status: "PENDING",
+        affiliateSplit: affiliate?.snapshot ?? undefined,
       },
       update: {
         reference,
@@ -127,12 +138,12 @@ export async function POST(request: Request) {
         currency: "NGN",
         status: "PENDING",
         paidAt: null,
+        affiliateSplit: affiliate?.snapshot ?? undefined,
       },
     });
 
-    const response = await fetch(
-      "https://api.paystack.co/transaction/initialize",
-      {
+    const initialize = (split: typeof affiliate) =>
+      fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${secretKey}`,
@@ -141,23 +152,46 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           email: user.email,
           amount: amountKobo,
+          currency: "NGN",
           reference,
           metadata: {
             applicationId: application.id,
             purpose: "internship_acceptance_fee",
+            ...(split?.metadata ?? {}),
           },
           callback_url: callbackUrl(request),
+          ...(split?.paystack ?? {}),
         }),
-      },
-    );
-    const data = await response.json();
-    if (!response.ok || !data.status) {
+      }).then(async (res) => ({ response: res, data: await res.json().catch(() => null) }));
+
+    let { response, data } = await initialize(affiliate);
+    // Paystack turned down the split (e.g. the subaccount was disabled on
+    // their side): the buyer still pays, and the affiliate's commission is
+    // recorded for a cash-out instead.
+    if ((!response.ok || !data?.status) && affiliate?.snapshot.split && response.status < 500) {
+      console.warn("[paystack] Split initialize rejected; retrying without a split.", { reference });
+      const snapshot: AffiliateSplitSnapshot = {
+        ...affiliate.snapshot,
+        split: false,
+        reason: "no_subaccount",
+        subaccountCode: undefined,
+        transactionChargeKobo: undefined,
+        affiliateGrossKobo: undefined,
+      };
+      affiliate = { snapshot, paystack: {}, metadata: { ...affiliate.metadata, affiliateSplit: false } };
+      await prisma.internshipPayment.update({
+        where: { applicationId: application.id },
+        data: { affiliateSplit: snapshot },
+      });
+      ({ response, data } = await initialize(affiliate));
+    }
+    if (!response.ok || !data?.status) {
       await prisma.internshipPayment.update({
         where: { applicationId: application.id },
         data: { status: "FAILED" },
       });
       return NextResponse.json(
-        { message: data.message || "Paystack rejected the payment request." },
+        { message: data?.message || "Paystack rejected the payment request." },
         { status: 502 },
       );
     }

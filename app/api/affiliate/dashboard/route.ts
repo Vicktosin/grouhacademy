@@ -8,8 +8,9 @@ import { getPrisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/route-guards";
 
 /**
- * The affiliate app's state: signed out (401), not an intern, not joined
- * yet (with the program's terms), or the dashboard.
+ * The affiliate app's state: signed out (401), not joined yet (with the
+ * program's terms; interns join straight away, anyone else applies), or the
+ * dashboard (which shows whether they're approved).
  */
 export async function GET() {
   const userId = await getCurrentUserId();
@@ -27,10 +28,12 @@ export async function GET() {
       firstName: user?.profile?.firstName?.trim() || user?.name?.trim().split(/\s+/)[0] || "there",
       email: user?.email ?? "",
     };
-    if (!(await isAffiliateEligible(userId)))
-      return NextResponse.json({ state: "not_eligible", me });
     if (!joined)
-      return NextResponse.json({ state: "not_joined", me, terms: await getAffiliateSettings() });
+      return NextResponse.json({
+        state: (await isAffiliateEligible(userId)) ? "not_joined" : "can_apply",
+        me,
+        terms: await getAffiliateSettings(),
+      });
     return NextResponse.json({ state: "joined", me, dashboard: await affiliateDashboard(userId) });
   } catch (error) {
     console.error("Failed to load the Affiliate Program:", error);

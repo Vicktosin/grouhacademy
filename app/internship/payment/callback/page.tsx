@@ -79,23 +79,48 @@ export default function PaymentCallbackPage() {
         ? `/api/internship/premium/verify?reference=${encodeURIComponent(reference)}`
         : `/api/internship/payment/verify?reference=${encodeURIComponent(reference)}`;
 
-    fetch(verifyUrl)
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message);
+    // Phones lose connection and bank transfers take a moment to clear, so
+    // "not successful yet" and network errors are retried a few times. The
+    // server only ever grants access after checking with Paystack, and
+    // Paystack's webhook confirms the payment even if this page is closed.
+    let cancelled = false;
+    const delays = [0, 3000, 6000, 10000, 15000];
+    const attempt = async (index: number): Promise<void> => {
+      if (cancelled) return;
+      if (delays[index]) await new Promise((resolve) => setTimeout(resolve, delays[index]));
+      let response: Response | null = null;
+      try {
+        response = await fetch(verifyUrl, { cache: "no-store" });
+      } catch {
+        response = null;
+      }
+      const data = (await response?.json().catch(() => null)) as
+        | { message?: string; [key: string]: unknown }
+        | null;
+      if (cancelled) return;
+      if (response?.ok && data) {
         // Premium upgrades aren't intern conversions, so only the
         // acceptance fee is reported.
-        if (type === "acceptance") trackAcceptancePurchase(reference, data);
+        if (type === "acceptance") trackAcceptancePurchase(reference, data as VerifiedPayment);
         setStatus("success");
-      })
-      .catch((error) => {
-        setStatus("error");
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "Payment verification failed.",
-        );
-      });
+        return;
+      }
+      const retryable = !response || response.status === 402 || response.status >= 500;
+      if (retryable && index < delays.length - 1) {
+        setMessage("Still confirming your payment with the bank. Please keep this page open...");
+        return attempt(index + 1);
+      }
+      setStatus("error");
+      setMessage(
+        retryable
+          ? "We couldn't confirm your payment yet. If you were charged, it will be confirmed automatically within a few minutes; check your dashboard shortly. Please don't pay again."
+          : data?.message || "Payment verification failed.",
+      );
+    };
+    void attempt(0);
+    return () => {
+      cancelled = true;
+    };
   }, [isPremium, reference]);
 
   return (

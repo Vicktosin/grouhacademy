@@ -51,6 +51,18 @@ export async function GET(request: Request) {
       );
     }
 
+    // Paystack must have charged exactly what this payment was for.
+    if (
+      data.data.reference !== reference ||
+      data.data.amount !== payment.amount * 100 ||
+      data.data.currency !== payment.currency
+    ) {
+      return NextResponse.json(
+        { message: "Payment amount or currency does not match this upgrade." },
+        { status: 400 },
+      );
+    }
+
     const tier = await amountToTier(payment.amount);
     if (!tier) {
       return NextResponse.json(

@@ -14,11 +14,14 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import AffiliateShell from "@/components/affiliate/AffiliateShell";
+import BankDetailsForm, { type ConfirmedBank } from "@/components/affiliate/BankDetailsForm";
 import type { AffiliateDashboard } from "@/lib/affiliates";
 import { formatNaira, shortDate, useAffiliate } from "@/lib/use-affiliate";
 
-// The affiliate app's home: join the program, or the dashboard (invite link,
-// balance and cash-out, people invited, cash-out history).
+// The affiliate app's home: join (interns) or apply (creators), or the
+// dashboard (invite link, earnings per sale, people invited, and the manual
+// cash-out balance for commission recorded before automatic payouts).
+// Percentages always come from the server: the admin can change them.
 
 export default function AffiliatePage() {
   const { data, error, reload } = useAffiliate();
@@ -65,6 +68,13 @@ export default function AffiliatePage() {
       </AffiliateShell>
     );
 
+  if (data.state === "can_apply")
+    return (
+      <AffiliateShell showNav={false}>
+        <CreatorApply firstName={data.me.firstName} terms={data.terms} onApplied={reload} />
+      </AffiliateShell>
+    );
+
   return (
     <AffiliateShell>
       <Dashboard firstName={data.me.firstName} dashboard={data.dashboard} onChange={reload} />
@@ -99,8 +109,8 @@ function JoinProgram({
 
   const steps = [
     { icon: Share2, title: "Share your link", text: "Send your personal invite link or code to friends, classmates and colleagues." },
-    { icon: UserPlus, title: "They join an internship", text: `When someone who signed up through your link pays for an internship, you earn ${terms.commissionPercent}% of what they paid.` },
-    { icon: Banknote, title: "Cash out", text: `Cash out your whole balance once it reaches ${formatNaira(terms.payoutMinimum)}, whenever you like or automatically at the end of each month.` },
+    { icon: UserPlus, title: "They join an internship", text: `When someone who signed up through your link pays for an internship, you earn ${terms.commissionPercent}% of what they paid (Paystack's fee deducted).` },
+    { icon: Banknote, title: "Get paid automatically", text: "Confirm your bank account in Settings and your commission is paid automatically. It lands in your bank next business day." },
   ];
 
   return (
@@ -125,12 +135,7 @@ function JoinProgram({
         ))}
       </div>
       <div className="rounded-2xl bg-white p-5 text-xs leading-5 text-slate-600 shadow-[0_7px_20px_rgba(28,29,82,0.06)]">
-        <p>
-          <strong className="text-[#1C1D52]">Good to know:</strong> people count as yours when
-          they create their account after opening your link (within 30 days). You
-          can&apos;t earn from your own payments. Cash-outs are paid to the bank
-          account you save in Settings, after an admin checks them.
-        </p>
+        <AffiliateTerms percent={terms.commissionPercent} />
       </div>
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
@@ -195,9 +200,12 @@ function Dashboard({
       <header>
         <h1 className="text-2xl font-semibold sm:text-3xl">Welcome back, {firstName}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          You earn {dashboard.commissionPercent}% of every internship payment made by people you invite.
+          You earn {dashboard.commissionPercent}% of every internship payment made by people you
+          invite, with Paystack&apos;s fee deducted.
         </p>
       </header>
+
+      <StatusBanner dashboard={dashboard} />
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
@@ -241,7 +249,7 @@ function Dashboard({
 
         <section className="rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold">Available balance</h2>
+            <h2 className="text-sm font-bold">Cash-out balance</h2>
             <Wallet className="h-4 w-4 text-[#5FBB46]" />
           </div>
           <p className="mt-2 text-3xl font-bold">{formatNaira(balance.available)}</p>
@@ -277,7 +285,10 @@ function Dashboard({
               {busy ? "Requesting…" : `Cash out ${formatNaira(balance.available)}`}
             </button>
           )}
-          <p className="mt-3 text-[11px] text-slate-500">
+          <p className="mt-3 text-[11px] leading-5 text-slate-500">
+            {dashboard.automaticPayouts
+              ? "New commission is paid to your bank automatically; this balance is only for commission recorded before. "
+              : ""}
             Month-end cash-out is <strong>{dashboard.autoMonthlyPayout ? "on" : "off"}</strong>
             {dashboard.autoMonthlyPayout && ` (only when your balance is at least ${formatNaira(payoutMinimum)})`}.{" "}
             <Link href="/affiliate/settings" className="font-semibold text-[#397d3a] underline">
@@ -296,8 +307,15 @@ function Dashboard({
         <Stat icon={MousePointerClick} label="Link visits" value={dashboard.stats.clicks.toLocaleString("en-NG")} />
         <Stat icon={UserPlus} label="Signed up" value={dashboard.stats.signUps.toLocaleString("en-NG")} />
         <Stat icon={Check} label="Paid for an internship" value={dashboard.stats.paid.toLocaleString("en-NG")} />
-        <Stat icon={Banknote} label="Total earned" value={formatNaira(balance.totalEarned)} detail={`${formatNaira(balance.paidOut)} paid out`} />
+        <Stat
+          icon={Banknote}
+          label="Total earned (net)"
+          value={formatNaira(balance.totalEarned + dashboard.automatic.net)}
+          detail={`${formatNaira(dashboard.automatic.net)} paid automatically · ${formatNaira(balance.paidOut)} cashed out`}
+        />
       </div>
+
+      <SalesTable dashboard={dashboard} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
@@ -383,4 +401,189 @@ function PayoutStatus({ status }: { status: "PENDING" | "PAID" | "REJECTED" }) {
   }[status];
   const label = { PENDING: "Waiting to be paid", PAID: "Paid", REJECTED: "Declined" }[status];
   return <span className={`rounded-full px-3 py-1 text-xs font-semibold ${style}`}>{label}</span>;
+}
+
+/** The program's terms, with the percentage the admin has set. */
+function AffiliateTerms({ percent }: { percent: number }) {
+  return (
+    <ul className="list-disc space-y-1 pl-4">
+      <li>
+        <strong className="text-[#1C1D52]">Commission:</strong> {percent}% of each internship payment
+        made by people you invite, with Paystack&apos;s fee deducted from your share. The percentage
+        can change; a change only applies to payments made after it.
+      </li>
+      <li>
+        <strong className="text-[#1C1D52]">Getting paid:</strong> once your bank account is confirmed,
+        your commission is paid automatically and lands in your bank next business day.
+      </li>
+      <li>
+        People count as yours when they create their account after opening your link (within 30
+        days). You can&apos;t earn from your own payments.
+      </li>
+      <li>If a payment is refunded or charged back, the commission on it is reversed.</li>
+    </ul>
+  );
+}
+
+/** Creators (not interns) apply with their channel and bank details. */
+function CreatorApply({
+  firstName,
+  terms,
+  onApplied,
+}: {
+  firstName: string;
+  terms: { commissionPercent: number; payoutMinimum: number };
+  onApplied: () => Promise<void>;
+}) {
+  const [socialLink, setSocialLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function apply(bank: ConfirmedBank) {
+    if (socialLink.trim().length < 3) {
+      setError("Add the link to your channel or your social handle.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const response = await fetch("/api/affiliate/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ socialLink, ...bank }),
+    }).catch(() => null);
+    const body = await response?.json().catch(() => null);
+    if (!response?.ok) {
+      setBusy(false);
+      setError(body?.error ?? "Unable to send your application. Check your connection and try again.");
+      return;
+    }
+    await onApplied();
+  }
+
+  return (
+    <section className="mx-auto max-w-2xl space-y-6">
+      <div className="rounded-3xl bg-[#1C1D52] p-7 text-white sm:p-9">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#5FBB46]">For creators</p>
+        <h1 className="mt-3 text-3xl font-semibold">Earn {terms.commissionPercent}% on every internship you bring in</h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">
+          Hi {firstName}! Share your personal SabiRole link with your followers. When they pay for an
+          internship, your commission (Paystack&apos;s fee deducted) is paid automatically and lands in
+          your bank next business day. No Paystack account needed.
+        </p>
+      </div>
+      <div className="rounded-2xl bg-white p-5 text-xs leading-5 text-slate-600 shadow-[0_7px_20px_rgba(28,29,82,0.06)]">
+        <AffiliateTerms percent={terms.commissionPercent} />
+        <p className="mt-2">We review every application; your link starts earning once you&apos;re approved.</p>
+      </div>
+      <div className="space-y-4 rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
+        <label className="block text-xs font-semibold">
+          Your channel or social handle
+          <input
+            required
+            maxLength={300}
+            value={socialLink}
+            onChange={(event) => setSocialLink(event.target.value)}
+            placeholder="e.g. https://tiktok.com/@yourname or @yourname on Instagram"
+            className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal outline-none focus:border-[#5FBB46] focus:ring-4 focus:ring-[#5FBB46]/15"
+          />
+        </label>
+        <div>
+          <h2 className="text-sm font-bold">Where we pay you</h2>
+          <p className="mt-1 text-xs text-slate-500">An account in your own name.</p>
+        </div>
+        <BankDetailsForm submitLabel="Apply to the Affiliate Program" busy={busy} onConfirmed={(bank) => void apply(bank)} />
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Approval and payout status, and what to do next. */
+function StatusBanner({ dashboard }: { dashboard: AffiliateDashboard }) {
+  const box = "rounded-2xl p-4 text-sm leading-6";
+  if (dashboard.status === "PENDING")
+    return (
+      <p className={`${box} bg-amber-50 text-amber-900`}>
+        Thanks for applying! We&apos;re reviewing your application. Your link is ready to share, and it
+        starts earning once you&apos;re approved.
+      </p>
+    );
+  if (dashboard.status === "REJECTED")
+    return (
+      <p className={`${box} bg-red-50 text-red-800`}>
+        Your application wasn&apos;t approved.{dashboard.statusNote ? ` ${dashboard.statusNote}` : ""}
+      </p>
+    );
+  if (dashboard.status === "DEACTIVATED")
+    return (
+      <p className={`${box} bg-red-50 text-red-800`}>
+        Your affiliate link is paused, so new payments through it don&apos;t earn commission.
+        {dashboard.statusNote ? ` ${dashboard.statusNote}` : ""}
+      </p>
+    );
+  if (!dashboard.automaticPayouts)
+    return (
+      <Link href="/affiliate/settings" className={`${box} flex items-center gap-2 bg-[#e8f7eb] font-semibold text-[#397d3a]`}>
+        <Landmark className="h-4 w-4 shrink-0" />
+        {dashboard.bankDetails?.verified
+          ? "We're setting up automatic payouts to your bank. Check back shortly."
+          : "Confirm your bank account to be paid automatically (lands next business day)."}
+        <ArrowRight className="ml-auto h-4 w-4 shrink-0" />
+      </Link>
+    );
+  return (
+    <p className={`${box} bg-[#e8f7eb] text-[#397d3a]`}>
+      Automatic payouts are on: your commission is paid automatically and lands in your bank next
+      business day.
+    </p>
+  );
+}
+
+/** Each sale: the payment, your percentage, the fee and what you got. */
+function SalesTable({ dashboard }: { dashboard: AffiliateDashboard }) {
+  if (dashboard.sales.length === 0) return null;
+  const label = {
+    PAID_AUTOMATICALLY: { text: "Paid automatically", style: "bg-[#e8f7eb] text-[#397d3a]" },
+    IN_BALANCE: { text: "In cash-out balance", style: "bg-slate-100 text-slate-600" },
+    REVERSED: { text: "Reversed (refunded)", style: "bg-red-50 text-red-700" },
+  } as const;
+  return (
+    <section className="overflow-x-auto rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
+      <h2 className="text-sm font-bold">Your sales</h2>
+      <table className="mt-3 w-full min-w-[640px] text-left text-xs">
+        <thead className="text-[10px] uppercase text-slate-500">
+          <tr>
+            <th className="py-2 pr-3">Date</th>
+            <th className="py-2 pr-3">Payment</th>
+            <th className="py-2 pr-3">Your %</th>
+            <th className="py-2 pr-3">Commission</th>
+            <th className="py-2 pr-3">Fee deducted</th>
+            <th className="py-2 pr-3">You got</th>
+            <th className="py-2">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {dashboard.sales.map((sale) => (
+            <tr key={sale.id} className="border-t border-slate-100">
+              <td className="py-2 pr-3">{shortDate(sale.date)}</td>
+              <td className="py-2 pr-3">{formatNaira(sale.payment)}</td>
+              <td className="py-2 pr-3">{sale.percent}%</td>
+              <td className="py-2 pr-3">{formatNaira(sale.gross)}</td>
+              <td className="py-2 pr-3">{sale.fee === null ? "–" : formatNaira(sale.fee)}</td>
+              <td className="py-2 pr-3 font-semibold">{sale.net === null ? "–" : formatNaira(sale.net)}</td>
+              <td className="py-2">
+                <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${label[sale.settlement].style}`}>
+                  {label[sale.settlement].text}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }

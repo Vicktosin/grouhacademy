@@ -9,7 +9,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { MFA_CHALLENGE_PATH } from "@/lib/supabase/mfa";
 
 // Sign-in for the Affiliate Program: the same email and password as the
-// internship. Anyone can sign in; the app itself checks they're an intern.
+// internship. Anyone can sign in: interns join, creators apply.
 
 export default function AffiliateLoginPage() {
   const router = useRouter();
@@ -39,7 +39,7 @@ export default function AffiliateLoginPage() {
     });
     if (authError) {
       setBusy(false);
-      setError("That email and password don't match. Use your internship sign-in details.");
+      setError("That email and password don't match. Use your SabiRole sign-in details.");
       return;
     }
     // Accounts with two-step sign-in finish it first, then come back here.
@@ -66,7 +66,7 @@ export default function AffiliateLoginPage() {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#5FBB46]">Affiliate Program</p>
             <h1 className="mt-2 text-2xl font-semibold text-[#1C1D52]">Sign in</h1>
             <p className="mt-2 text-sm text-slate-500">
-              Use the email and password you use for your internship.
+              Use your SabiRole email and password.
             </p>
           </div>
           <label className="block text-sm font-semibold text-slate-700">
@@ -108,9 +108,9 @@ export default function AffiliateLoginPage() {
             {busy ? "Signing in…" : "Sign in"}
           </button>
           <p className="text-center text-xs text-slate-500">
-            Not an intern yet?{" "}
-            <Link href="/register" className="font-semibold text-[#397d3a] hover:underline">
-              Apply for an internship
+            New here?{" "}
+            <Link href="/affiliate/join" className="font-semibold text-[#397d3a] hover:underline">
+              Become an affiliate
             </Link>
           </p>
         </form>

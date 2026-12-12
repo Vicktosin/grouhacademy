@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AffiliateShell from "@/components/affiliate/AffiliateShell";
+import BankDetailsForm, { type ConfirmedBank } from "@/components/affiliate/BankDetailsForm";
 import type { AffiliateDashboard } from "@/lib/affiliates";
 import { formatNaira, useAffiliate } from "@/lib/use-affiliate";
 
-// Affiliate settings: where cash-outs are paid, and whether to cash out
-// automatically at the end of each month.
+// Affiliate settings: the bank account commission is paid to (confirmed
+// through Paystack), and whether to cash out a manual balance at the end
+// of each month.
 
 export default function AffiliateSettingsPage() {
   const router = useRouter();
@@ -39,11 +41,7 @@ function SettingsForms({
   dashboard: AffiliateDashboard;
   onSaved: () => Promise<void>;
 }) {
-  const [bank, setBank] = useState({
-    bankName: dashboard.bankDetails?.bankName ?? "",
-    accountNumber: dashboard.bankDetails?.accountNumber ?? "",
-    accountName: dashboard.bankDetails?.accountName ?? "",
-  });
+  const [editingBank, setEditingBank] = useState(!dashboard.bankDetails?.verified);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -65,15 +63,38 @@ function SettingsForms({
     await onSaved();
   }
 
+  async function saveBank(bank: ConfirmedBank) {
+    setBusy(true);
+    setNotice(null);
+    const response = await fetch("/api/affiliate/bank", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bank),
+    }).catch(() => null);
+    const result = await response?.json().catch(() => null);
+    setBusy(false);
+    if (!response?.ok) {
+      setNotice({ text: result?.error ?? "Unable to save your bank details. Check your connection and try again.", error: true });
+      return;
+    }
+    setNotice({
+      text: result?.automaticPayouts
+        ? "Bank details saved. Your commission is paid automatically and lands next business day."
+        : "Bank details saved.",
+      error: false,
+    });
+    setEditingBank(false);
+    await onSaved();
+  }
+
   const pending = dashboard.payouts.some((payout) => payout.status === "PENDING");
-  const input =
-    "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal outline-none focus:border-[#5FBB46] focus:ring-4 focus:ring-[#5FBB46]/15";
+  const details = dashboard.bankDetails;
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <header>
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Where your cash-outs are paid and when.</p>
+        <p className="mt-1 text-sm text-slate-500">Where your commission is paid.</p>
       </header>
 
       {notice && (
@@ -82,49 +103,43 @@ function SettingsForms({
         </p>
       )}
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save(bank, "Bank details saved.");
-        }}
-        className="space-y-4 rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6"
-      >
+      <section className="space-y-4 rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
         <div>
           <h2 className="text-sm font-bold">Bank details</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Use an account in your own name. Double-check the number: cash-outs are sent to exactly these details.
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Use an account in your own name. We check it with your bank and show you the name on it
+            before saving, because money sent to a wrong account can&apos;t be recovered.
           </p>
         </div>
-        <label className="block text-xs font-semibold">
-          Bank
-          <input required maxLength={80} value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} placeholder="e.g. GTBank" className={input} />
-        </label>
-        <label className="block text-xs font-semibold">
-          Account number
-          <input
-            required
-            inputMode="numeric"
-            pattern="\d{10}"
-            maxLength={10}
-            value={bank.accountNumber}
-            onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })}
-            placeholder="10 digits"
-            className={input}
-          />
-        </label>
-        <label className="block text-xs font-semibold">
-          Account name
-          <input required maxLength={120} value={bank.accountName} onChange={(e) => setBank({ ...bank, accountName: e.target.value })} placeholder="As shown by your bank" className={input} />
-        </label>
+        {details && !editingBank ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f3f6fb] p-4 text-sm">
+            <div>
+              <p className="font-semibold">{details.accountName}</p>
+              <p className="text-slate-600">
+                {details.bankName} · {details.accountNumber}
+              </p>
+            </div>
+            <button type="button" onClick={() => setEditingBank(true)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+              Change
+            </button>
+          </div>
+        ) : (
+          <>
+            {details && !details.verified && (
+              <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                Please confirm your bank details again ({details.bankName} · {details.accountNumber}) so
+                your commission can be paid automatically.
+              </p>
+            )}
+            <BankDetailsForm submitLabel="Save bank details" busy={busy} onConfirmed={(bank) => void saveBank(bank)} />
+          </>
+        )}
         {pending && (
           <p className="text-xs text-amber-800">
             Your cash-out that&apos;s waiting will still be paid to the details it was requested with.
           </p>
         )}
-        <button disabled={busy} className="w-full rounded-xl bg-[#1C1D52] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {busy ? "Saving…" : "Save bank details"}
-        </button>
-      </form>
+      </section>
 
       <section className="rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.06)] sm:p-6">
         <div className="flex items-start justify-between gap-4">

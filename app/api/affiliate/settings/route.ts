@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { parseBankDetails } from "@/lib/affiliates";
 import { getPrisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/route-guards";
 
 /**
- * Body: any of { bankName, accountNumber, accountName } (all three together)
- * and { autoMonthlyPayout }. Payouts already requested keep the details
- * they were requested with.
+ * Body: { autoMonthlyPayout }. Bank details are changed through
+ * /api/affiliate/bank, which confirms them with Paystack first. Payouts
+ * already requested keep the details they were requested with.
  */
 export async function PATCH(request: Request) {
   const userId = await getCurrentUserId();
@@ -21,17 +20,12 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Nothing to save." }, { status: 400 });
-  const data: {
-    bankName?: string;
-    accountNumber?: string;
-    accountName?: string;
-    autoMonthlyPayout?: boolean;
-  } = {};
-  if ("bankName" in body || "accountNumber" in body || "accountName" in body) {
-    const bank = parseBankDetails(body);
-    if ("error" in bank) return NextResponse.json({ error: bank.error }, { status: 400 });
-    Object.assign(data, bank);
-  }
+  const data: { autoMonthlyPayout?: boolean } = {};
+  if ("bankName" in body || "accountNumber" in body || "accountName" in body)
+    return NextResponse.json(
+      { error: "Choose your bank and look up your account to change bank details." },
+      { status: 400 },
+    );
   if ("autoMonthlyPayout" in body) {
     if (typeof body.autoMonthlyPayout !== "boolean")
       return NextResponse.json({ error: "Choose whether to cash out monthly." }, { status: 400 });

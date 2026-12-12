@@ -1,12 +1,15 @@
 "use client";
 
-import { Check, Copy, Save, X } from "lucide-react";
+import { Check, Copy, Pause, Play, Save, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 
-// The Affiliate Program for admins: the commission and minimum cash-out,
-// cash-out requests to pay (with the bank details they were requested
-// with), and every affiliate's numbers and bank details.
+// The Affiliate Program for admins: the commission (global, and per
+// affiliate) and minimum cash-out, approvals, every affiliate's numbers
+// and bank details, manual cash-out requests to pay, and a log of changes.
+// Affiliates with confirmed bank details are paid automatically by
+// Paystack split payments; cash-outs are only for commission recorded
+// before that.
 
 type Payout = {
   id: string;
@@ -31,17 +34,34 @@ type Affiliate = {
   clicks: number;
   signUps: number;
   paid: number;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "DEACTIVATED";
+  statusNote: string | null;
+  socialLink: string | null;
+  percentOverride: number | null;
+  effectivePercent: number;
+  automaticPayouts: boolean;
   autoMonthlyPayout: boolean;
-  bankDetails: { bankName: string; accountNumber: string | null; accountName: string | null } | null;
+  bankDetails: { bankName: string; accountNumber: string | null; accountName: string | null; verified: boolean } | null;
   totalEarned: number;
   pending: number;
   paidOut: number;
   available: number;
+  automatic: { sales: number; net: number; fees: number; reversed: number };
+};
+type Change = {
+  id: string;
+  action: string;
+  affiliate: string | null;
+  by: string;
+  oldValue: unknown;
+  newValue: unknown;
+  at: string;
 };
 type Overview = {
   settings: { commissionPercent: number; payoutMinimum: number };
   affiliates: Affiliate[];
   payouts: Payout[];
+  changes: Change[];
 };
 
 const money = (amount: number) =>
@@ -53,7 +73,7 @@ const card = "rounded-2xl bg-white p-5 shadow-[0_7px_20px_rgba(28,29,82,0.08)]";
 export default function AdminAffiliatesPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
-  const [tab, setTab] = useState<"payouts" | "affiliates">("payouts");
+  const [tab, setTab] = useState<"affiliates" | "payouts" | "changes">("affiliates");
   const [busy, setBusy] = useState<string | null>(null);
   const [form, setForm] = useState({ commissionPercent: "", payoutMinimum: "" });
 
@@ -92,7 +112,7 @@ export default function AdminAffiliatesPage() {
     setBusy(null);
     setNotice(
       response?.ok
-        ? { text: "Saved. The new commission applies to payments from now on.", error: false }
+        ? { text: "Saved. The new commission applies to payments started from now on; past earnings don't change.", error: false }
         : { text: body?.error ?? "Unable to save.", error: true },
     );
     if (response?.ok) await load();
@@ -125,12 +145,61 @@ export default function AdminAffiliatesPage() {
     await load();
   }
 
+  async function affiliateAction(row: Affiliate, body: Record<string, unknown>, done: string) {
+    setBusy(row.id);
+    setNotice(null);
+    const response = await fetch(`/api/admin/internship/affiliates/${row.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    const result = await response?.json().catch(() => null);
+    setBusy(null);
+    if (!response?.ok) {
+      setNotice({ text: result?.error ?? "Unable to update the affiliate.", error: true });
+      return;
+    }
+    setNotice({
+      text: result?.setupError ? `${done} Automatic payout setup failed: ${result.setupError}` : done,
+      error: Boolean(result?.setupError),
+    });
+    await load();
+  }
+
+  function changeStatus(row: Affiliate, status: "APPROVED" | "REJECTED" | "DEACTIVATED") {
+    let note: string | null = "";
+    if (status !== "APPROVED") {
+      note = window.prompt(
+        status === "REJECTED"
+          ? `Reject ${row.name}'s application? Reason (shown to them):`
+          : `Deactivate ${row.name}? Payments through their link will stop earning (buyers can still pay). Reason (shown to them):`,
+      );
+      if (note === null) return;
+    }
+    void affiliateAction(row, { action: "status", status, note }, `${row.name} is now ${status.toLowerCase()}.`);
+  }
+
+  function changePercent(row: Affiliate) {
+    const answer = window.prompt(
+      `${row.name}'s commission %. Leave empty to use the global ${data?.settings.commissionPercent}%. Applies to payments started from now on.`,
+      row.percentOverride === null ? "" : String(row.percentOverride),
+    );
+    if (answer === null) return;
+    const percent = answer.trim() === "" ? null : Number(answer.trim());
+    if (percent !== null && !Number.isInteger(percent)) {
+      setNotice({ text: "Enter a whole percentage, or leave it empty to use the global one.", error: true });
+      return;
+    }
+    void affiliateAction(row, { action: "percent", percent }, percent === null ? `${row.name} now uses the global percentage.` : `${row.name}'s commission is now ${percent}%.`);
+  }
+
   const pending = data?.payouts.filter((payout) => payout.status === "PENDING") ?? [];
+  const awaitingApproval = data?.affiliates.filter((row) => row.status === "PENDING").length ?? 0;
   const totals = data?.affiliates.reduce(
     (sum, row) => ({
       signUps: sum.signUps + row.signUps,
       paid: sum.paid + row.paid,
-      earned: sum.earned + row.totalEarned,
+      earned: sum.earned + row.totalEarned + row.automatic.net,
       paidOut: sum.paidOut + row.paidOut,
     }),
     { signUps: 0, paid: 0, earned: 0, paidOut: 0 },
@@ -142,9 +211,10 @@ export default function AdminAffiliatesPage() {
         <header>
           <h1 className="text-2xl font-semibold text-[#1C1D52] sm:text-3xl">Affiliates</h1>
           <p className="mt-2 max-w-3xl text-xs leading-5 text-slate-500">
-            Interns who joined the Affiliate Program invite people with their own link and earn a
-            commission on each internship payment those people make. This is separate from
-            Referrals (achievement cards interns share).
+            Interns and approved creators invite people with their own link and earn a commission on
+            each internship payment those people make. Once their bank account is confirmed, Paystack
+            splits each payment and their share (less Paystack&apos;s fee) lands in their bank next
+            business day. This is separate from Referrals (achievement cards interns share).
           </p>
         </header>
 
@@ -159,8 +229,8 @@ export default function AdminAffiliatesPage() {
             <h2 className="text-sm font-bold text-[#1C1D52]">Program settings</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold text-[#1C1D52]">
-                Commission (%)
-                <input type="number" min={0} max={100} step={1} required value={form.commissionPercent} onChange={(e) => setForm({ ...form, commissionPercent: e.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" />
+                Affiliate commission, default (%)
+                <input type="number" min={1} max={99} step={1} required value={form.commissionPercent} onChange={(e) => setForm({ ...form, commissionPercent: e.target.value })} className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" />
               </label>
               <label className="text-xs font-semibold text-[#1C1D52]">
                 Minimum cash-out (₦)
@@ -168,9 +238,14 @@ export default function AdminAffiliatesPage() {
               </label>
             </div>
             <p className="text-[11px] leading-5 text-slate-500">
-              Affiliates cash out their whole balance once it reaches the minimum: whenever they
-              ask, or automatically on the 1st of the month if they chose that. Below the minimum,
-              nothing can be cashed out, even at month end.
+              SabiRole keeps the rest ({form.commissionPercent ? 100 - Number(form.commissionPercent) : "–"}%).
+              Paystack&apos;s fee comes out of the affiliate&apos;s share, so the percentage must leave
+              enough to cover it on every fee we charge. A change applies to payments started after it;
+              recorded earnings never change. Individual affiliates can have their own percentage.
+            </p>
+            <p className="text-[11px] leading-5 text-slate-500">
+              Minimum cash-out applies only to manual balances (commission recorded before an
+              affiliate&apos;s automatic payouts): they cash out once it reaches the minimum.
             </p>
             <button disabled={busy === "settings"} className="inline-flex items-center gap-2 rounded-lg bg-[#5FBB46] px-4 py-2.5 text-xs font-bold text-[#14204f] disabled:opacity-60">
               <Save className="h-4 w-4" /> Save settings
@@ -179,24 +254,31 @@ export default function AdminAffiliatesPage() {
 
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Metric label="Affiliates" value={String(data?.affiliates.length ?? "–")} />
+            <Metric label="Awaiting approval" value={String(awaitingApproval)} highlight={awaitingApproval > 0} />
             <Metric label="People signed up" value={String(totals?.signUps ?? "–")} />
             <Metric label="Paid for an internship" value={String(totals?.paid ?? "–")} />
-            <Metric label="Commission earned" value={totals ? money(totals.earned) : "–"} />
+            <Metric label="Commission earned (net)" value={totals ? money(totals.earned) : "–"} />
             <Metric label="Paid out" value={totals ? money(totals.paidOut) : "–"} />
             <Metric label="Waiting to be paid" value={money(pending.reduce((sum, payout) => sum + payout.amount, 0))} highlight={pending.length > 0} />
           </section>
         </div>
 
         <div className="flex gap-2">
-          {(["payouts", "affiliates"] as const).map((key) => (
+          {(["affiliates", "payouts", "changes"] as const).map((key) => (
             <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2.5 text-xs font-semibold ${tab === key ? "bg-[#1C1D52] text-white" : "bg-white text-slate-600 shadow-[0_4px_12px_rgba(28,29,82,0.06)]"}`}>
-              {key === "payouts" ? `Cash-outs${pending.length ? ` (${pending.length} to pay)` : ""}` : "All affiliates"}
+              {key === "payouts"
+                ? `Manual cash-outs${pending.length ? ` (${pending.length} to pay)` : ""}`
+                : key === "changes"
+                  ? "Change log"
+                  : `All affiliates${awaitingApproval ? ` (${awaitingApproval} to review)` : ""}`}
             </button>
           ))}
         </div>
 
         {!data ? (
           <p className={`${card} text-sm text-slate-500`}>Loading…</p>
+        ) : tab === "changes" ? (
+          <ChangeLog changes={data.changes} />
         ) : tab === "payouts" ? (
           <section className={`${card} overflow-x-auto`}>
             <table className="w-full min-w-[920px] text-left">
@@ -252,17 +334,18 @@ export default function AdminAffiliatesPage() {
           </section>
         ) : (
           <section className={`${card} overflow-x-auto`}>
-            <table className="w-full min-w-[1080px] text-left">
+            <table className="w-full min-w-[1320px] text-left">
               <thead className="bg-[#f8fbff] text-[10px] uppercase text-slate-500">
                 <tr>
                   <th className="px-3 py-3">Affiliate</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Commission</th>
                   <th className="px-3 py-3">Code</th>
                   <th className="px-3 py-3">Visits · Sign-ups · Paid</th>
-                  <th className="px-3 py-3">Earned</th>
-                  <th className="px-3 py-3">Paid out</th>
-                  <th className="px-3 py-3">Balance</th>
+                  <th className="px-3 py-3">Paid automatically</th>
+                  <th className="px-3 py-3">Manual: earned · paid out · balance</th>
                   <th className="px-3 py-3">Bank details</th>
-                  <th className="px-3 py-3">Month-end</th>
+                  <th className="px-3 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="text-[11px] text-[#1C1D52]">
@@ -271,28 +354,80 @@ export default function AdminAffiliatesPage() {
                     <td className="px-3 py-3">
                       <p className="font-semibold">{row.name}</p>
                       <p className="text-[10px] text-slate-400">{row.email} · joined {date(row.joinedAt)}</p>
+                      {row.socialLink && <p className="mt-0.5 max-w-[220px] truncate text-[10px] text-slate-500" title={row.socialLink}>{row.socialLink}</p>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusPill status={row.status} />
+                      {row.statusNote && <span className="mt-1 block max-w-[180px] text-[10px] text-slate-500">{row.statusNote}</span>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <strong>{row.effectivePercent}%</strong>
+                      <span className="block text-[10px] text-slate-500">{row.percentOverride === null ? "Global default" : "Own percentage"}</span>
+                      <button type="button" disabled={busy !== null} onClick={() => changePercent(row)} className="mt-1 text-[10px] font-semibold text-[#397d3a] underline disabled:opacity-50">
+                        Change
+                      </button>
                     </td>
                     <td className="px-3 py-3 font-mono">{row.code}</td>
                     <td className="px-3 py-3">{row.clicks} · {row.signUps} · <strong>{row.paid}</strong></td>
-                    <td className="px-3 py-3 font-semibold">{money(row.totalEarned)}</td>
-                    <td className="px-3 py-3">{money(row.paidOut)}{row.pending > 0 && <span className="block text-[10px] text-amber-700">{money(row.pending)} to pay</span>}</td>
                     <td className="px-3 py-3">
-                      {money(row.available)}
+                      {row.automaticPayouts ? (
+                        <>
+                          <strong>{money(row.automatic.net)}</strong>
+                          <span className="block text-[10px] text-slate-500">{row.automatic.sales} sales · {money(row.automatic.fees)} Paystack fees</span>
+                          {row.automatic.reversed > 0 && <span className="block text-[10px] text-red-700">{money(row.automatic.reversed)} refunded after payout</span>}
+                        </>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">{row.bankDetails?.verified ? "Not set up yet" : "Bank not confirmed"}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      {money(row.totalEarned)} · {money(row.paidOut)} · <strong>{money(row.available)}</strong>
+                      {row.pending > 0 && <span className="block text-[10px] text-amber-700">{money(row.pending)} to pay</span>}
                       {row.available >= data.settings.payoutMinimum && <span className="block text-[10px] text-[#397d3a]">Can cash out</span>}
+                      <span className="block text-[10px] text-slate-400">Month-end: {row.autoMonthlyPayout ? "on" : "off"}</span>
                     </td>
                     <td className="px-3 py-3">
                       {row.bankDetails ? (
-                        <BankDetails bankName={row.bankDetails.bankName} accountNumber={row.bankDetails.accountNumber ?? ""} accountName={row.bankDetails.accountName ?? ""} />
+                        <>
+                          <BankDetails bankName={row.bankDetails.bankName} accountNumber={row.bankDetails.accountNumber ?? ""} accountName={row.bankDetails.accountName ?? ""} />
+                          <span className={`text-[10px] ${row.bankDetails.verified ? "text-[#397d3a]" : "text-amber-700"}`}>
+                            {row.bankDetails.verified ? "Confirmed with Paystack" : "Not confirmed (entered by hand)"}
+                          </span>
+                        </>
                       ) : (
                         <span className="text-slate-400">Not added</span>
                       )}
                     </td>
-                    <td className="px-3 py-3">{row.autoMonthlyPayout ? "On" : "Off"}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-col items-end gap-1.5">
+                        {row.status !== "APPROVED" && (
+                          <button type="button" disabled={busy !== null} onClick={() => changeStatus(row, "APPROVED")} className="inline-flex items-center gap-1 rounded-lg bg-[#5FBB46] px-3 py-1.5 text-[10px] font-bold text-[#14204f] disabled:opacity-50">
+                            {row.status === "DEACTIVATED" ? <Play className="h-3 w-3" /> : <Check className="h-3 w-3" />}
+                            {row.status === "DEACTIVATED" ? "Reactivate" : "Approve"}
+                          </button>
+                        )}
+                        {row.status === "PENDING" && (
+                          <button type="button" disabled={busy !== null} onClick={() => changeStatus(row, "REJECTED")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-[10px] font-semibold text-red-700 disabled:opacity-50">
+                            <X className="h-3 w-3" /> Reject
+                          </button>
+                        )}
+                        {row.status === "APPROVED" && (
+                          <button type="button" disabled={busy !== null} onClick={() => changeStatus(row, "DEACTIVATED")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-[10px] font-semibold text-red-700 disabled:opacity-50">
+                            <Pause className="h-3 w-3" /> Deactivate
+                          </button>
+                        )}
+                        {row.status === "APPROVED" && !row.automaticPayouts && row.bankDetails?.verified && (
+                          <button type="button" disabled={busy !== null} onClick={() => void affiliateAction(row, { action: "subaccount" }, `Automatic payouts set up for ${row.name}.`)} className="text-[10px] font-semibold text-[#397d3a] underline disabled:opacity-50">
+                            Set up automatic payouts
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {data.affiliates.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No interns have joined the Affiliate Program yet.</p>}
+            {data.affiliates.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No one has joined the Affiliate Program yet.</p>}
           </section>
         )}
       </div>
@@ -331,5 +466,62 @@ function BankDetails({ bankName, accountNumber, accountName }: { bankName: strin
         </button>
       </p>
     </div>
+  );
+}
+
+function StatusPill({ status }: { status: Affiliate["status"] }) {
+  const style = {
+    PENDING: "bg-amber-100 text-amber-800",
+    APPROVED: "bg-[#e8f7eb] text-[#397d3a]",
+    REJECTED: "bg-red-50 text-red-700",
+    DEACTIVATED: "bg-slate-200 text-slate-700",
+  }[status];
+  const label = { PENDING: "To review", APPROVED: "Approved", REJECTED: "Rejected", DEACTIVATED: "Deactivated" }[status];
+  return <span className={`rounded-full px-2 py-1 text-[9px] font-semibold ${style}`}>{label}</span>;
+}
+
+/** Who changed what: percentages, approvals, bank details, payout setup. */
+function ChangeLog({ changes }: { changes: Change[] }) {
+  const describe = (row: Change) => {
+    const value = (v: unknown) => (v === null || v === undefined ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v));
+    switch (row.action) {
+      case "GLOBAL_PERCENT":
+        return `Default commission ${value(row.oldValue)}% → ${value(row.newValue)}%`;
+      case "OVERRIDE_PERCENT":
+        return `Own commission ${row.oldValue === null ? "default" : `${value(row.oldValue)}%`} → ${row.newValue === null ? "default" : `${value(row.newValue)}%`}`;
+      case "STATUS":
+        return `Status ${value((row.oldValue as { status?: string } | null)?.status)} → ${value((row.newValue as { status?: string } | null)?.status)}`;
+      case "BANK_CHANGE":
+        return "Bank details changed (confirmed with Paystack)";
+      case "SUBACCOUNT":
+        return "Automatic payouts set up";
+      default:
+        return row.action;
+    }
+  };
+  return (
+    <section className={`${card} overflow-x-auto`}>
+      <table className="w-full min-w-[760px] text-left">
+        <thead className="bg-[#f8fbff] text-[10px] uppercase text-slate-500">
+          <tr>
+            <th className="px-3 py-3">When</th>
+            <th className="px-3 py-3">Who</th>
+            <th className="px-3 py-3">Affiliate</th>
+            <th className="px-3 py-3">Change</th>
+          </tr>
+        </thead>
+        <tbody className="text-[11px] text-[#1C1D52]">
+          {changes.map((row) => (
+            <tr key={row.id} className="border-t border-slate-100">
+              <td className="px-3 py-3 text-slate-500">{new Date(row.at).toLocaleString("en-GB")}</td>
+              <td className="px-3 py-3">{row.by}</td>
+              <td className="px-3 py-3">{row.affiliate ?? "All affiliates"}</td>
+              <td className="px-3 py-3">{describe(row)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {changes.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No changes yet.</p>}
+    </section>
   );
 }

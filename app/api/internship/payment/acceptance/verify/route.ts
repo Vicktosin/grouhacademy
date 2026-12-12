@@ -95,14 +95,17 @@ export async function GET(request: Request) {
     // the webhook got there first), keep the original paid time.
     const joining = application.payment?.status !== "PAID";
     if (joining) {
-      const paid = await prisma.internshipPayment.update({
+      await prisma.internshipPayment.update({
         where: { applicationId },
         data: { status: "PAID", paidAt: new Date(), reference },
         select: { id: true },
       });
-      // Whoever invited them through the Affiliate Program earns commission.
-      await recordAffiliateCommission(paid.id);
     }
+    // Whoever invited them through the Affiliate Program earns commission,
+    // recorded from what Paystack actually did (split or not). Repeating it
+    // (the webhook does too) records nothing twice.
+    if (application.payment?.id && (joining || application.payment.reference === reference))
+      await recordAffiliateCommission(application.payment.id, data.data);
 
     // Self-paced or cohort: decided here when only one is allowed, else the
     // intern chooses next (/internship/choose). The webhook does the same,

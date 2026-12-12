@@ -9,9 +9,11 @@ import type { AffiliateDashboard } from "@/lib/affiliates";
 
 export type AffiliateState =
   | { state: "not_eligible"; me: Me }
-  | { state: "not_joined"; me: Me; terms: { commissionPercent: number; payoutMinimum: number } }
+  | { state: "not_joined"; me: Me; terms: Terms }
+  | { state: "can_apply"; me: Me; terms: Terms }
   | { state: "joined"; me: Me; dashboard: AffiliateDashboard };
 type Me = { firstName: string; email: string };
+type Terms = { commissionPercent: number; payoutMinimum: number };
 
 export const formatNaira = (amount: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);

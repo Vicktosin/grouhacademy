@@ -158,6 +158,24 @@ enum AffiliatePayoutStatus {
   REJECTED
 }
 
+// Whether an affiliate's link earns. Affiliates from before approval
+// existed are APPROVED (the column default); creators who apply start
+// PENDING until an admin approves them.
+enum AffiliateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEACTIVATED
+}
+
+// MANUAL: recorded by us and cashed out by request (the original process).
+// SPLIT: Paystack split the payment and settles the affiliate's share to
+// their bank itself; never part of the cash-out balance.
+enum AffiliateCommissionMethod {
+  MANUAL
+  SPLIT
+}
+
 enum AuditActionType {
   USER_CREATED
   USER_SUSPENDED
@@ -624,6 +642,12 @@ model InternshipPayment {
   paidAt        DateTime?
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
+  // Set by a refund or a chargeback lost (Paystack webhook).
+  refundedAt    DateTime?
+  // The affiliate terms fixed when this payment was started (lib/affiliates
+  // checkoutAffiliateSplit): who, at what percentage, and whether Paystack
+  // splits it. Null on payments started before automatic payouts.
+  affiliateSplit Json?
 
   affiliateCommission AffiliateCommission?
 }
@@ -2321,6 +2345,23 @@ model AffiliateProfile {
   joinedAt          DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
+  status            AffiliateStatus @default(APPROVED)
+  statusNote        String?
+  reviewedAt        DateTime?
+  reviewedById      String?         @db.Uuid
+  // Where a creator posts (their channel or handle), given when applying.
+  socialLink        String?
+  // Paystack bank code for bankName. Set, with bankVerifiedAt, only after
+  // Paystack resolved the account number and the affiliate confirmed the
+  // returned account name; older free-text details have neither.
+  bankCode          String?
+  bankVerifiedAt    DateTime?
+  // The Paystack subaccount (ACCT_...) their share settles to. One per
+  // affiliate, created once and reused.
+  subaccountCode    String?         @unique
+  // Replaces PlatformSettings.affiliateCommissionPercent for this affiliate.
+  commissionPercentOverride Int?
+
   user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   clicks      AffiliateClick[]
   referrals   AffiliateReferral[]
@@ -2367,8 +2408,25 @@ model AffiliateCommission {
   internshipPaymentId String   @unique
   paymentAmount       Int
   percent             Int
+  // Naira. MANUAL: the commission. SPLIT: the affiliate's share before
+  // Paystack's fee (the kobo columns below are exact).
   amount              Int
   createdAt           DateTime @default(now())
+
+  method              AffiliateCommissionMethod @default(MANUAL)
+  // SPLIT only, in kobo, from Paystack's verify response (fees_split).
+  reference           String?
+  grossAmountKobo     Int?
+  paystackFeeKobo     Int?
+  affiliateNetKobo    Int?
+  sabiroleShareKobo   Int?
+  subaccountCode      String?
+  // Paystack settles subaccounts next business day; SETTLED isn't reported
+  // back to us, so SPLIT rows stay SPLIT_AT_PAYMENT (paid out by Paystack).
+  settlementStatus    String?
+  // Refunded or charged back: no longer counts as earned.
+  reversedAt          DateTime?
+  reversalReason      String?
 
   affiliate         AffiliateProfile  @relation(fields: [affiliateId], references: [userId], onDelete: Cascade)
   referral          AffiliateReferral @relation(fields: [referralId], references: [id], onDelete: Cascade)
@@ -2397,6 +2455,33 @@ model AffiliatePayout {
 
   @@index([affiliateId, requestedAt])
   @@index([status, requestedAt])
+}
+
+// Who changed what in the Affiliate Program: commission percentages (global
+// or one affiliate's), approvals and deactivations, bank details. Also
+// counts bank-account lookups, which are rate-limited per person.
+model AffiliateAuditLog {
+  id          String   @id @default(cuid())
+  // GLOBAL_PERCENT, OVERRIDE_PERCENT, STATUS, BANK_CHANGE, SUBACCOUNT, RESOLVE
+  action      String
+  affiliateId String?  @db.Uuid
+  actorId     String?  @db.Uuid
+  oldValue    Json?
+  newValue    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([affiliateId, createdAt])
+  @@index([action, actorId, createdAt])
+}
+
+// Paystack webhook deliveries already handled, so a redelivery changes nothing.
+model PaystackWebhookEvent {
+  // event name + Paystack's id for it (or the reference)
+  key         String    @id
+  event       String
+  reference   String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
 }
 
 // ---------------------------------------------------------------------------

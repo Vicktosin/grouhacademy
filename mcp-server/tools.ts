@@ -37,6 +37,8 @@ import { missingAssessments } from "../lib/entry-assessments";
 import { learningStatusLabel } from "../lib/learning-mode-rules";
 import { internshipCertificateNumber, internshipCertificatePrefix } from "../lib/certificate-branding";
 import { notifyCertificateIssued } from "../lib/internship-certificate-notify";
+import { maskAccountNumber } from "../lib/affiliate-split";
+import { affiliateBalance, affiliateSplitTotals, effectivePercent, setAffiliateStatus } from "../lib/affiliates";
 import {
   issueCohortCertificates,
   loadCohortRoster,
@@ -635,8 +637,125 @@ server.tool("assign_mentor", "Assign a mentor to an intern for a program", {
   return { content: [{ type: "text", text: `Mentor assignment created/updated: ${assignment.id}` }] };
 });
 
-// ── AFFILIATE PAYOUTS ──────────────────────────────────────────────────────────
-server.tool("list_affiliate_payouts", "List affiliate payout requests", {
+// ── AFFILIATES ─────────────────────────────────────────────────────────────────
+// Read-only views plus approve/deactivate. Commission percentages and bank
+// details are changed only in the admin dashboard; no tool moves money.
+// Account numbers are always masked.
+
+server.tool("list_affiliates", "List Affiliate Program members: status (PENDING, APPROVED, REJECTED, DEACTIVATED), code, effective commission %, whether automatic Paystack payouts are on, and headline numbers. Account numbers are masked.", {
+  status: z.enum(["PENDING", "APPROVED", "REJECTED", "DEACTIVATED"]).optional(),
+}, async ({ status }) => {
+  const [settings, profiles] = await Promise.all([
+    db.platformSettings.upsert({ where: { id: "singleton" }, create: { id: "singleton" }, update: {} }),
+    db.affiliateProfile.findMany({
+      where: { ...(status && { status }) },
+      orderBy: { joinedAt: "desc" },
+      include: { user: { select: { name: true, email: true } }, _count: { select: { clicks: true, referrals: true, commissions: true } } },
+    }),
+  ]);
+  return {
+    content: [{
+      type: "text",
+      text: JSON.stringify(profiles.map((p) => ({
+        affiliateId: p.userId,
+        name: p.user.name ?? p.user.email,
+        email: p.user.email,
+        code: p.code,
+        status: p.status,
+        socialLink: p.socialLink,
+        effectivePercent: effectivePercent(p.commissionPercentOverride, settings.affiliateCommissionPercent),
+        percentOverride: p.commissionPercentOverride,
+        automaticPayouts: Boolean(p.subaccountCode),
+        bank: p.bankName ? { bankName: p.bankName, accountNumber: maskAccountNumber(p.accountNumber), verified: Boolean(p.bankVerifiedAt) } : null,
+        clicks: p._count.clicks, signUps: p._count.referrals, sales: p._count.commissions,
+        joinedAt: p.joinedAt,
+      })), null, 2),
+    }],
+  };
+});
+
+server.tool("get_affiliate_earnings", "One affiliate's earnings: automatic (Paystack split, settled to their bank next business day; net of Paystack's fee) and manual (cash-out balance), plus their recent sales.", {
+  affiliateId: z.string().describe("The affiliate's user id (from list_affiliates)"),
+}, async ({ affiliateId }) => {
+  const profile = await db.affiliateProfile.findUnique({ where: { userId: affiliateId }, select: { userId: true } });
+  if (!profile) return { content: [{ type: "text", text: "Affiliate not found." }] };
+  const [manual, automatic, sales] = await Promise.all([
+    affiliateBalance(affiliateId, db as never),
+    affiliateSplitTotals(affiliateId, db as never),
+    db.affiliateCommission.findMany({
+      where: { affiliateId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { createdAt: true, method: true, percent: true, paymentAmount: true, amount: true, paystackFeeKobo: true, affiliateNetKobo: true, sabiroleShareKobo: true, reference: true, settlementStatus: true, reversedAt: true },
+    }),
+  ]);
+  return {
+    content: [{
+      type: "text",
+      text: JSON.stringify({
+        manualNaira: manual,
+        automaticNaira: {
+          sales: automatic.sales,
+          net: automatic.netKobo / 100,
+          paystackFees: automatic.feesKobo / 100,
+          reversedAfterSettlement: automatic.reversedNetKobo / 100,
+        },
+        sales: sales.map((s) => ({
+          ...s,
+          paystackFee: s.paystackFeeKobo === null ? null : s.paystackFeeKobo / 100,
+          affiliateNet: s.affiliateNetKobo === null ? null : s.affiliateNetKobo / 100,
+          sabiroleShare: s.sabiroleShareKobo === null ? null : s.sabiroleShareKobo / 100,
+        })),
+      }, null, 2),
+    }],
+  };
+});
+
+server.tool("get_affiliate_commission_settings", "Read the Affiliate Program commission settings: the global affiliate percentage, the minimum manual cash-out, every per-affiliate override, and the recent percentage-change log. Changing them is only possible in the admin dashboard.", {}, async () => {
+  const [settings, overrides, log] = await Promise.all([
+    db.platformSettings.upsert({ where: { id: "singleton" }, create: { id: "singleton" }, update: {} }),
+    db.affiliateProfile.findMany({
+      where: { commissionPercentOverride: { not: null } },
+      select: { userId: true, code: true, commissionPercentOverride: true, user: { select: { name: true, email: true } } },
+    }),
+    db.affiliateAuditLog.findMany({
+      where: { action: { in: ["GLOBAL_PERCENT", "OVERRIDE_PERCENT"] } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { action: true, affiliateId: true, actorId: true, oldValue: true, newValue: true, createdAt: true },
+    }),
+  ]);
+  return {
+    content: [{
+      type: "text",
+      text: JSON.stringify({
+        globalAffiliatePercent: settings.affiliateCommissionPercent,
+        sabirolePercentAtGlobal: 100 - settings.affiliateCommissionPercent,
+        payoutMinimumNaira: settings.affiliatePayoutMinimum,
+        note: "Paystack's fee comes out of the affiliate's share on automatic payouts.",
+        overrides: overrides.map((o) => ({ affiliateId: o.userId, name: o.user.name ?? o.user.email, code: o.code, percent: o.commissionPercentOverride })),
+        recentChanges: log,
+      }, null, 2),
+    }],
+  };
+});
+
+server.tool("set_affiliate_status", "Approve, reject, deactivate or reactivate (APPROVED) an affiliate. Approving turns on automatic Paystack payouts when their bank details were confirmed; deactivating stops future earnings and splits (buyers with their link still check out normally).", {
+  affiliateId: z.string(),
+  status: z.enum(["APPROVED", "REJECTED", "DEACTIVATED"]),
+  note: z.string().optional().describe("Reason, shown to the affiliate"),
+}, async ({ affiliateId, status, note }) => {
+  const result = await setAffiliateStatus(affiliateId, status, null, note);
+  return {
+    content: [{
+      type: "text",
+      text: `Affiliate ${affiliateId} is now ${result.status}. Automatic payouts: ${result.automaticPayouts ? "on" : "off"}.${result.setupError ? ` Payout setup failed: ${result.setupError}` : ""}`,
+    }],
+  };
+});
+
+// ── AFFILIATE PAYOUTS (manual cash-outs) ───────────────────────────────────────
+server.tool("list_affiliate_payouts", "List manual affiliate cash-out requests (account numbers masked)", {
   status: z.enum(["PENDING","PAID","REJECTED"]).optional(),
 }, async ({ status }) => {
   const payouts = await db.affiliatePayout.findMany({
@@ -651,22 +770,24 @@ server.tool("list_affiliate_payouts", "List affiliate payout requests", {
         id: p.id,
         affiliate: p.affiliate.user.name ?? p.affiliate.user.email,
         amount: p.amount, status: p.status,
-        bankName: p.bankName, accountNumber: p.accountNumber, accountName: p.accountName,
+        bankName: p.bankName, accountNumber: maskAccountNumber(p.accountNumber), accountName: p.accountName,
         requestedAt: p.requestedAt, processedAt: p.processedAt,
       })), null, 2),
     }],
   };
 });
 
-server.tool("update_payout_status", "Approve or reject an affiliate payout", {
+server.tool("update_payout_status", "Record the outcome of a pending manual cash-out after an admin acted on it (PAID only once the transfer was sent outside this tool; this tool moves no money). Only PENDING requests change.", {
   payoutId: z.string(),
   status: z.enum(["PAID","REJECTED"]),
   adminNote: z.string().optional(),
 }, async ({ payoutId, status, adminNote }) => {
-  await db.affiliatePayout.update({
-    where: { id: payoutId },
+  const changed = await db.affiliatePayout.updateMany({
+    where: { id: payoutId, status: "PENDING" },
     data: { status: status as any, processedAt: new Date(), ...(adminNote && { adminNote }) },
   });
+  if (changed.count !== 1)
+    return { content: [{ type: "text", text: `Payout ${payoutId} was not pending (not found or already processed); nothing changed.` }] };
   return { content: [{ type: "text", text: `Payout ${payoutId} marked as ${status}.` }] };
 });
 
