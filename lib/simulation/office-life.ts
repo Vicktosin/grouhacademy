@@ -1,20 +1,29 @@
 import type { OfficeLifeContent } from "@/lib/office-life/content";
 import type { PersonId, Step } from "@/lib/office-life/story";
 import { simDomain } from "@/lib/simulation/profile";
-import { SIMULATION_CLIENTS, SIMULATION_PROJECTS } from "@/data/simulation-clients";
+import { SIMULATION_DELIVERABLES, SIMULATION_WORK, stakeholderName, stakeholderRole, type Level } from "@/data/simulation-clients";
 
 // Office Life for a learner hired into a Company Simulation: the same
 // workdays, at their company instead of the content's own company name and
-// email domain (the default "Brightwave Digital", or whatever an admin set),
-// with one of that company's clients (data/simulation-clients) instead of
-// Office Life's practice client, and the hiring run by the company's own
-// people rather than by the client.
+// email domain (the default "Brightwave Digital", or whatever an admin set).
+// The intern is staff: the work is on the company's own products, for the
+// team that owns them (data/simulation-clients), instead of for Office
+// Life's practice client, and the company's own people run the hiring.
 
 type Swap = [from: string | RegExp, to: string];
 
+/** Every swap happens once: a new value that contains an old one ("the kit" -> "the kit for X") is never swapped again. */
+function swapText(text: string, swaps: Swap[]) {
+  const token = (index: number) => `\u0000${index}\u0000`;
+  const marked = swaps.reduce<string>(
+    (current, [from], index) => (typeof from === "string" ? (from ? current.replaceAll(from, token(index)) : current) : current.replace(from, token(index))),
+    text,
+  );
+  return marked.replace(/\u0000(\d+)\u0000/g, (_, index: string) => swaps[Number(index)][1]);
+}
+
 function replaceDeep<T>(value: T, swaps: Swap[]): T {
-  if (typeof value === "string")
-    return swaps.reduce<string>((text, [from, to]) => (typeof from === "string" ? (from ? text.replaceAll(from, to) : text) : text.replace(from, to)), value) as T;
+  if (typeof value === "string") return swapText(value, swaps) as T;
   if (Array.isArray(value)) return value.map((item) => replaceDeep(item, swaps)) as T;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceDeep(item, swaps)])) as T;
   return value;
@@ -24,6 +33,9 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A first name on its own (Kemi, not Kemisola). */
 const word = (text: string) => new RegExp(`\\b${escape(text)}\\b`, "g");
 const firstName = (name: string) => name.replace(/^Dr /, "").split(/\s+/)[0] ?? name;
+/** Someone other than the client has this first name. */
+const shared = (content: OfficeLifeContent, first: string) =>
+  (["ceo", "manager", "supporter", "challenger"] as const).some((id) => firstName(content.cast[id].name) === first);
 const withoutArticle = (text: string) => text.replace(/^(an?|the) /i, "");
 
 /** Steps of the hiring story (the Beginner's first workday) and any interview. */
@@ -35,6 +47,9 @@ function hiredByColleague(content: OfficeLifeContent): OfficeLifeContent {
   const client = content.cast.client;
   const colleague = content.cast.supporter;
   const swaps: Swap[] = [
+    // The client's business keeps its name here ("Mama Ngozi's Kitchen"); it's replaced next, whole.
+    [content.clientCompany, content.clientCompany],
+    [content.clientBusiness, content.clientBusiness],
     [client.email, colleague.email],
     [client.name, colleague.name],
     [word(firstName(client.name)), firstName(colleague.name)],
@@ -61,38 +76,77 @@ function hiredByColleague(content: OfficeLifeContent): OfficeLifeContent {
   return { ...content, workdays: content.workdays.map((workday) => ({ ...workday, steps: workday.steps.map(step) })) };
 }
 
-/** One of the company's clients for this level, in place of the practice client. */
-function withCompanyClient(content: OfficeLifeContent, slug: string, levelName: string): OfficeLifeContent {
-  const pick = SIMULATION_CLIENTS[slug]?.[levelName as keyof (typeof SIMULATION_CLIENTS)[string]];
-  if (!pick) return content;
+/** Inside the company the people asking are stakeholders, not clients (the "Client Support" team keeps its name). */
+const STAKEHOLDER: Swap[] = [
+  [/Understanding the client/g, "Understanding the brief"],
+  [/\bclients\b/g, "stakeholders"],
+  [/\bClients\b/g, "Stakeholders"],
+  [/\bclient\b/g, "stakeholder"],
+  [/\bClient\b(?! Support)/g, "Stakeholder"],
+];
+
+/** Only the words people read: never ids, people or kinds ("client" is also a person's id). */
+const TEXT_FIELDS = new Set(["title", "summary", "subject", "body", "task", "agenda", "rubric", "text", "you", "fields"]);
+
+function asStakeholder(content: OfficeLifeContent): OfficeLifeContent {
+  const words = (value: unknown): unknown =>
+    typeof value === "string" ? replaceDeep(value, STAKEHOLDER) : Array.isArray(value) ? value.map(words) : value;
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, TEXT_FIELDS.has(key) ? words(item) : visit(item)]));
+    return value;
+  };
+  return { ...content, workdays: visit(content.workdays) as OfficeLifeContent["workdays"] };
+}
+
+/**
+ * The work is for the company itself: the team that owns one of its products
+ * asks for it, in place of the practice client.
+ */
+function forTheCompany(content: OfficeLifeContent, slug: string, levelName: string, track: string): OfficeLifeContent {
+  const work = SIMULATION_WORK[slug]?.[levelName as Level];
+  if (!work) return content;
   const old = content.cast.client;
-  const name = old.voice === "male" ? pick.male : pick.female;
-  const email = `${firstName(name).toLowerCase()}@${pick.company.toLowerCase().replace(/[^a-z0-9]+/g, "")}.client.sim.sabirole.com`;
-  const role = `${pick.role}, ${pick.company}`;
-  const project = SIMULATION_PROJECTS[content.project] ?? content.project;
+  const name = stakeholderName(slug, levelName, old.voice);
+  const [first, ...rest] = name.toLowerCase().split(" ");
+  const email = `${first}.${rest.join("")}@${simDomain(slug)}`;
+  const role = `${stakeholderRole(track)}, ${work.team}`;
+  const deliverable = SIMULATION_DELIVERABLES[content.project] ?? content.project;
+  const project = `${deliverable} for ${work.product}`;
+  const business = `the team behind ${work.product} (${work.about})${work.partner ? `, working with ${work.partner}` : ""}`;
   const swaps: Swap[] = [
+    // "the kit for Ada's Bakery" would read "the kit for the POS terminal for the POS team": the product says it all.
+    [`${withoutArticle(content.project)} for ${content.clientCompany}`, withoutArticle(project)],
     [old.role, role],
-    [content.clientBusiness, pick.business],
+    [content.clientBusiness, business],
     [old.email, email],
     [old.name, name],
-    [content.clientCompany, pick.company],
     [content.project, project],
-    [withoutArticle(content.project), withoutArticle(project)],
-    [word(firstName(old.name)), firstName(name)],
+    // The project as the workday names it ("the kit", "the assigned kit"); the level's milestone line keeps its own wording.
+    [new RegExp(`(?<=\\b(?:the|assigned|final|relevant) )${escape(withoutArticle(content.project))}`, "g"), withoutArticle(project)],
+    [content.clientCompany, work.team],
+    // A first name on its own only when nobody else on the team has it.
+    ...(shared(content, firstName(old.name)) ? [] : ([[word(firstName(old.name)), firstName(name)]] as Swap[])),
   ];
-  const swapped = replaceDeep(content, swaps);
+  const swapped = asStakeholder(replaceDeep(content, swaps));
   return {
     ...swapped,
-    clientCompany: pick.company,
-    clientBusiness: pick.business,
+    clientCompany: work.team,
+    clientBusiness: business,
     project,
     cast: { ...swapped.cast, client: { ...old, name, role, email } },
   };
 }
 
-export function rethemeOfficeLife(content: OfficeLifeContent, company: { slug: string; name: string; tagline: string }, levelName?: string): OfficeLifeContent {
+export function rethemeOfficeLife(
+  content: OfficeLifeContent,
+  company: { slug: string; name: string; tagline: string },
+  levelName?: string,
+  track = "",
+): OfficeLifeContent {
   const domain = simDomain(company.slug);
-  const staffed = withCompanyClient(hiredByColleague(content), company.slug, levelName ?? "");
+  const staffed = forTheCompany(hiredByColleague(content), company.slug, levelName ?? "", track);
   const old = staffed.company;
   // "Brightwave Digital" also appears as just "Brightwave" in the story.
   const shortName = old.name.split(/\s+/)[0];

@@ -1,103 +1,142 @@
-// The clients an intern works with at each simulation company, one per level:
-// a small business at Beginner up to an enterprise or multinational at
-// Professional. Each is the kind of customer the real company serves (from
-// its public product pages and customer stories), doing something real with
-// its products. The businesses and people are made up: naming real
-// businesses would claim relationships we can't confirm.
+// What an intern works on at each simulation company: the company's own
+// products, for the team inside the company that owns them. The intern is
+// staff, so a social media intern at Moniepoint makes content for Moniepoint
+// (its POS terminal, its banking app), a developer builds for a Moniepoint
+// product, a security intern protects it. Each level moves to a bigger piece
+// of the business; at the senior levels the work involves a partner in the
+// company's own industry. Products are the real ones (public product pages);
+// the people and partners are made up.
 //
 // Used by lib/simulation/office-life (rethemeOfficeLife) in place of Office
-// Life's own practice clients (a bakery, a gym...).
+// Life's practice clients, so the workdays, the mail and the portfolio piece
+// are all about the company.
 
-export type SimulationClient = {
-  company: string;
-  /** Who they are and what they do with the company, after "It is...". */
-  business: string;
-  role: string;
-  /** The contact's name, matched to the voice the workday was written for. */
-  female: string;
-  male: string;
+export type Level = "Beginner" | "Novice" | "Intermediate" | "Advanced" | "Professional";
+
+export type CompanyWork = {
+  /** The team asking for the work, as said in a sentence: "Moniepoint's POS team". */
+  team: string;
+  /** The product, short: "the Moniepoint POS terminal". */
+  product: string;
+  /** What it is and who it's for: "the card machine shops and market traders take payments on". */
+  about: string;
+  /** At the senior levels: the partner involved, after "with". */
+  partner?: string;
 };
 
-type Level = "Beginner" | "Novice" | "Intermediate" | "Advanced" | "Professional";
+const w = (team: string, product: string, about: string, partner?: string): CompanyWork => ({ team, product, about, ...(partner ? { partner } : {}) });
 
-const c = (company: string, business: string, role: string, female: string, male: string): SimulationClient => ({ company, business, role, female, male });
-
-export const SIMULATION_CLIENTS: Record<string, Record<Level, SimulationClient>> = {
+export const SIMULATION_WORK: Record<string, Record<Level, CompanyWork>> = {
   paystack: {
-    Beginner: c("Kora Threads", "an Instagram fashion vendor in Yaba, Lagos, that has just started taking payments with Paystack Payment Links", "Owner", "Temitope Ajayi", "Tobi Ajayi"),
-    Novice: c("Brightfield Schools", "a group of three private schools in Ibadan moving school-fee collection onto Paystack Payment Pages", "Bursar", "Funmilayo Ogunleye", "Femi Ogunleye"),
-    Intermediate: c("CarePod Health", "a Lagos healthtech start-up billing monthly care plans with Paystack subscriptions", "Head of Growth", "Ifeoma Chukwu", "Ikenna Chukwu"),
-    Advanced: c("Sky Eagle Airways", "a regional airline selling tickets online in Nigeria and Ghana through Paystack Checkout", "Head of Digital Commerce", "Abena Owusu", "Kofi Owusu"),
-    Professional: c("Meridian Insurance Group", "a pan-African insurance group moving premium collection in four countries onto Paystack's APIs", "Chief Digital Officer", "Yewande Balogun", "Olumide Balogun"),
+    Beginner: w("Paystack's Payment Links team", "Paystack Payment Links", "links small businesses share on Instagram and WhatsApp to get paid"),
+    Novice: w("Paystack's Storefront team", "Paystack Storefront", "the free online shop merchants set up in minutes"),
+    Intermediate: w("Paystack's Dashboard team", "the Paystack Dashboard's payouts view", "where merchants see when and how they get paid"),
+    Advanced: w("Paystack's Terminal team", "Paystack Terminal", "the card machine for in-person payments"),
+    Professional: w("Paystack's Enterprise team", "Paystack Enterprise", "checkout, transfers and APIs for large businesses", "a large airline moving its ticket payments to Paystack"),
   },
   flutterwave: {
-    Beginner: c("Ama's Shea", "a Ghanaian shea butter brand selling to customers in Nigeria and Kenya through a Flutterwave Store", "Founder", "Ama Mensah", "Kwame Mensah"),
-    Novice: c("Vibe Live Events", "an events company selling concert tickets in Lagos and Nairobi, paid by card and mobile money", "Operations Lead", "Wanjiru Kamau", "Otieno Kamau"),
-    Intermediate: c("HomeLink Remit", "a diaspora money-transfer start-up paying out to bank accounts and mobile wallets across Africa", "Product Lead", "Chiamaka Obi", "Chidi Obi"),
-    Advanced: c("TransAfrica Freight", "a logistics company collecting payments from shippers in six African countries", "Finance Director", "Aisha Sesay", "Ibrahim Sesay"),
-    Professional: c("Globo Streaming", "an international streaming service launching in Nigeria, Kenya and South Africa and collecting local payments", "Head of Africa Payments", "Naledi Dlamini", "Thabo Dlamini"),
+    Beginner: w("Flutterwave's Store team", "Flutterwave Store", "free online shops for small businesses"),
+    Novice: w("Flutterwave's Payment Links team", "Flutterwave Payment Links", "how event and ticket sellers get paid by card and mobile money"),
+    Intermediate: w("Flutterwave's Send team", "Send App by Flutterwave", "the app for sending money home to Africa"),
+    Advanced: w("Flutterwave's Payouts team", "Flutterwave payouts", "paying out to bank accounts and mobile money across East Africa"),
+    Professional: w("Flutterwave's Enterprise team", "Flutterwave enterprise collections", "how international companies get paid in African markets", "a global streaming service launching in three African countries"),
   },
   moniepoint: {
-    Beginner: c("Iya Bisi Provisions", "a neighbourhood provisions shop in Surulere that takes card and transfer payments on a Moniepoint POS terminal", "Owner", "Bisi Adebayo", "Bayo Adebayo"),
-    Novice: c("Hassan POS Hub", "a Moniepoint banking agent in Kano offering cash withdrawals and transfers to traders at Kurmi Market", "Agent", "Hauwa Hassan", "Musa Hassan"),
-    Intermediate: c("WellCare Pharmacies", "a chain of six pharmacies in Abuja running its business accounts and POS terminals on Moniepoint", "Operations Manager", "Ngozi Umeh", "Uche Umeh"),
-    Advanced: c("Urban Bukka", "a fast-casual restaurant chain with 15 branches using Moniepoint for payments, payroll and a business loan", "Finance Manager", "Halima Yusuf", "Sani Yusuf"),
-    Professional: c("Northern Agro Cooperative", "a farmers' cooperative with 2,000 members across three states, paying members and buying inputs through Moniepoint business banking", "General Manager", "Fatima Abdullahi", "Aliyu Abdullahi"),
+    Beginner: w("Moniepoint's POS team", "the Moniepoint POS terminal", "the card machine shops and market traders take payments on"),
+    Novice: w("Moniepoint's Personal Banking team", "Moniepoint Personal Banking", "the everyday banking app"),
+    Intermediate: w("Moniepoint's Business Banking team", "Moniepoint business accounts", "accounts, transfers and invoicing for small businesses"),
+    Advanced: w("Moniepoint's Credit team", "Moniepoint business loans", "loans for retailers and POS agents"),
+    Professional: w("Moniepoint's Agent Network team", "the Moniepoint agent network", "growing into new states", "a regional distributor that recruits and supports new agents"),
   },
   gtbank: {
-    Beginner: c("Adunni Fabrics", "a fabric seller in Balogun Market growing her customers through GTBank's SME Market Hub", "Owner", "Adunni Lawal", "Akin Lawal"),
-    Novice: c("Crestview Academy", "a secondary school in Port Harcourt collecting fees and paying staff through its GTBank account", "Bursar", "Ibiere Horsfall", "Tamuno Horsfall"),
-    Intermediate: c("Delta Builders", "a construction company applying for an SME loan and moving its payroll to GTBank", "Finance Manager", "Ese Omoregie", "Osas Omoregie"),
-    Advanced: c("Bight Shipping Agencies", "a shipping agency paying foreign suppliers in dollars and euros through GTBank's trade services", "Head of Treasury", "Nkechi Okafor", "Emeka Okafor"),
-    Professional: c("Continental Telecoms", "a telecoms company with 4,000 staff moving salaries, collections and treasury to GTBank corporate banking", "Group Treasurer", "Folasade Coker", "Tunde Coker"),
+    Beginner: w("GTBank's USSD Banking team", "GTBank *737#", "banking on any phone without data"),
+    Novice: w("GTBank's Digital Channels team", "GTWorld", "the GTBank mobile app"),
+    Intermediate: w("GTBank's SME Banking team", "the GTBank SME Market Hub", "where small businesses sell online"),
+    Advanced: w("GTBank's Retail Lending team", "GTBank QuickCredit", "instant loans for salary earners and small businesses"),
+    Professional: w("GTCO's Corporate Banking team", "GTCO corporate banking", "payroll, collections and trade for large companies", "a large manufacturer moving its banking to GTCO"),
   },
   jumia: {
-    Beginner: c("PhonePlug NG", "a phone accessories seller in Computer Village, Ikeja, who has just opened a seller account on Jumia", "Owner", "Blessing Eze", "Chinedu Eze"),
-    Novice: c("Nature's Glow", "a Nigerian skincare brand selling on Jumia and getting ready for Black Friday", "Brand Manager", "Damilola Ojo", "Dayo Ojo"),
-    Intermediate: c("HomeCraft Appliances", "an appliance distributor with 400 products on Jumia that uses Jumia's warehouses for delivery", "E-commerce Manager", "Kemi Oladipo", "Kunle Oladipo"),
-    Advanced: c("Lumo Mobile", "an international phone brand running an official store and launch campaigns on Jumia in three countries", "Head of Online Sales", "Grace Achieng", "Brian Achieng"),
-    Professional: c("Sunrise Consumer Goods", "a multinational food and household goods company running official stores and campaigns on Jumia in five African markets", "Regional E-commerce Director", "Mariam Diop", "Moussa Diop"),
+    Beginner: w("Jumia's Campaigns team", "Jumia Flash Sales", "the daily deals in the Jumia app"),
+    Novice: w("Jumia's Seller Growth team", "Jumia Seller Center", "where businesses start selling on Jumia"),
+    Intermediate: w("Jumia's JumiaPay team", "JumiaPay", "paying for orders, airtime and bills in the Jumia app"),
+    Advanced: w("Jumia's Black Friday team", "Jumia Black Friday", "the biggest sale of the year"),
+    Professional: w("Jumia's Official Stores team", "Jumia official stores", "global brands selling directly on Jumia", "an international phone brand launching its official store on Jumia"),
   },
   chowdeck: {
-    Beginner: c("Amala Express", "a small amala spot in Yaba that has just joined Chowdeck for deliveries", "Owner", "Kafayat Bello", "Kamal Bello"),
-    Novice: c("Suya Republic", "a suya grill with two outlets in Lekki that gets most of its orders through Chowdeck", "Manager", "Zainab Garba", "Umar Garba"),
-    Intermediate: c("FreshCart Supermarket", "a neighbourhood supermarket in Ikeja selling groceries for delivery on Chowdeck", "Operations Lead", "Chioma Nwosu", "Obinna Nwosu"),
-    Advanced: c("Urban Chops", "a restaurant chain with 12 kitchens in Lagos and Abuja that relies on Chowdeck for delivery", "Head of Operations", "Toyin Akande", "Segun Akande"),
-    Professional: c("Golden Crest Burgers", "an international burger chain opening 20 outlets in Nigeria and planning delivery with Chowdeck", "Country Delivery Manager", "Rachel Adeyemi", "David Adeyemi"),
+    Beginner: w("Chowdeck's Customer Growth team", "the Chowdeck app", "food delivery for students and young workers"),
+    Novice: w("Chowdeck's Relay team", "Chowdeck Relay", "same-day package delivery across the city"),
+    Intermediate: w("Chowdeck's Vendor team", "the Chowdeck vendor app", "what restaurants use to take and track orders"),
+    Advanced: w("Chowdeck's Expansion team", "Chowdeck's new-city launch", "bringing customers, restaurants and riders on board in a new city"),
+    Professional: w("Chowdeck's Partnerships team", "Chowdeck Enterprise delivery", "delivery for large restaurant brands", "a restaurant chain with 20 outlets moving its deliveries to Chowdeck"),
   },
   meta: {
-    Beginner: c("Glam by Zee", "a make-up artist in Abuja who finds clients on Instagram and books them on WhatsApp Business", "Founder", "Zainab Idris", "Zayd Idris"),
-    Novice: c("Ankara Avenue", "a fashion brand selling across Nigeria through Instagram Shops and WhatsApp catalogues", "Founder", "Ronke Martins", "Rotimi Martins"),
-    Intermediate: c("FoodieNaija", "a food creator with 300,000 Instagram followers turning content into brand partnerships", "Creator", "Tolu Peters", "Tayo Peters"),
-    Advanced: c("Harbor Bank", "a retail bank running customer service on WhatsApp and ad campaigns on Facebook and Instagram", "Head of Digital Marketing", "Uzo Ibe", "Uche Ibe"),
-    Professional: c("Nova Telecom", "a pan-African telecoms brand running a multi-country campaign across Facebook, Instagram and WhatsApp", "Regional Marketing Director", "Amina Juma", "Hassan Juma"),
+    Beginner: w("Meta's Instagram Creators team", "Instagram Reels", "short videos, here for Nigerian creators"),
+    Novice: w("Meta's WhatsApp Business team", "WhatsApp Business", "the app small businesses use to talk to customers"),
+    Intermediate: w("Meta's Business Tools team", "Meta Business Suite", "where businesses run their Facebook and Instagram"),
+    Advanced: w("Meta's AI Products team", "Meta AI", "the assistant in WhatsApp, Instagram and Facebook"),
+    Professional: w("Meta's Business Partnerships team", "the WhatsApp Business Platform", "how big companies serve customers on WhatsApp", "a large bank moving its customer service to WhatsApp"),
   },
   google: {
-    Beginner: c("Sparkle Laundry", "a laundry service in Ikeja that wants more customers to find it on Google Search and Maps", "Owner", "Joy Okon", "Ekene Okon"),
-    Novice: c("Tutorly", "an online tutoring start-up running its first Google Ads campaigns", "Founder", "Adaeze Nnaji", "Kelechi Nnaji"),
-    Intermediate: c("TravelBeta", "an online travel agency using Google Ads, Analytics and YouTube to sell holidays", "Marketing Manager", "Bimpe Salami", "Wale Salami"),
-    Advanced: c("MediLink Hospitals", "a hospital group moving its staff to Google Workspace and its records systems to Google Cloud", "IT Director", "Ngozi Eke", "Nnamdi Eke"),
-    Professional: c("AfriRetail Group", "a retail group with stores in five countries moving its data and online shop to Google Cloud", "Chief Technology Officer", "Lerato Mokoena", "Sipho Mokoena"),
+    Beginner: w("Google's Business Profile team", "Google Business Profile", "how local businesses show up on Search and Maps"),
+    Novice: w("Google's Workspace team", "Google Workspace", "Gmail, Drive and Meet for small teams"),
+    Intermediate: w("YouTube's Creator Partnerships team", "YouTube Shorts", "short videos, here for African creators"),
+    Advanced: w("Google's Gemini team", "Gemini", "Google's AI assistant"),
+    Professional: w("Google Cloud's Financial Services team", "Google Cloud's banking solutions", "cloud services for African banks", "a bank moving its customer systems to Google Cloud"),
   },
   salesforce: {
-    Beginner: c("HopeBridge Foundation", "a non-profit in Lagos tracking its donors and volunteers in Salesforce for the first time", "Programme Officer", "Esther Daniels", "Samuel Daniels"),
-    Novice: c("Prime Realty", "an estate agency using Sales Cloud to follow up buyers and tenants", "Sales Manager", "Lola Benson", "Lanre Benson"),
-    Intermediate: c("SwiftNet Broadband", "an internet provider moving its customer support into Service Cloud", "Head of Customer Service", "Patience Udoh", "Aniekan Udoh"),
-    Advanced: c("Crestline Bank", "a mid-size bank building a single view of its customers in Salesforce", "Head of CRM", "Oyinda Sowande", "Bolaji Sowande"),
-    Professional: c("Atlas Energy", "a multinational energy company rolling Salesforce out to sales and service teams in eight countries", "Global CRM Programme Director", "Claire Mensah", "Kwesi Mensah"),
+    Beginner: w("Salesforce's Trailhead team", "Trailhead", "Salesforce's free learning platform"),
+    Novice: w("Slack's Small Business team", "Slack", "messaging and workflows for growing teams"),
+    Intermediate: w("Salesforce's Service Cloud team", "Service Cloud", "the platform customer support teams work in"),
+    Advanced: w("Salesforce's Agentforce team", "Agentforce", "Salesforce's AI agents"),
+    Professional: w("Salesforce's Professional Services team", "a Salesforce enterprise roll-out", "bringing a large company onto Salesforce", "a telecoms company bringing its sales and service teams onto Salesforce"),
   },
   microsoft: {
-    Beginner: c("Ola & Partners", "a small accounting firm in Abuja moving its email and files to Microsoft 365", "Managing Partner", "Olaide Ola", "Olawale Ola"),
-    Novice: c("BrightStart Schools", "a group of schools using Microsoft Teams and Office for teachers and students", "ICT Coordinator", "Mercy Etim", "Ekpo Etim"),
-    Intermediate: c("FinTrack Microfinance", "a microfinance bank moving its customer apps to Azure", "IT Manager", "Rukayat Sule", "Rasheed Sule"),
-    Advanced: c("Harbour Manufacturing", "a manufacturer rolling Dynamics 365 and Copilot out to 800 staff", "Head of IT", "Ijeoma Okeke", "Ifeanyi Okeke"),
-    Professional: c("Sahel Health Network", "a regional health network in five West African countries moving patient systems to Azure under strict security and privacy rules", "Chief Information Officer", "Mariama Bah", "Ousmane Bah"),
+    Beginner: w("Microsoft's Education team", "Microsoft Teams for Education", "classes, homework and meetings for schools"),
+    Novice: w("Microsoft's Small Business team", "Microsoft 365", "email, files and Office apps for small businesses"),
+    Intermediate: w("Microsoft's Copilot team", "Microsoft Copilot", "the AI assistant in Word, Excel and Teams"),
+    Advanced: w("Microsoft's Azure for Startups team", "Azure for Startups", "cloud credits and tools for African start-ups"),
+    Professional: w("Microsoft's Enterprise team", "an Azure and Copilot enterprise roll-out", "moving big organisations to the cloud and AI", "a regional health network moving patient systems to Azure"),
   },
 };
 
-/** Deliverables named for one kind of practice client (a menu, a family), said generally for a company's client. */
-export const SIMULATION_PROJECTS: Record<string, string> = {
-  "a menu API": "a product catalogue API",
+/** Who on that team asks for the work, by the intern's track. */
+export function stakeholderRole(track: string) {
+  const name = track.toLowerCase();
+  if (name.includes("social") || name.includes("marketing") || name.includes("content")) return "Product Marketing Manager";
+  if (name.includes("automation")) return "Operations Lead";
+  if (name.includes("virtual")) return "Customer Support Lead";
+  if (name.includes("cyber")) return "Security Lead";
+  return "Product Manager";
+}
+
+// None shares a first name with Office Life's own people (lib/office-life/story).
+const FEMALE = ["Nneka Obiora", "Temitope Bakare", "Hauwa Musa", "Ijeoma Okeke", "Yewande Adeyemi", "Maryam Bello", "Chiamaka Ezeh", "Yetunde Ogun", "Amina Sule", "Ebere Nnaji", "Tolani Ajayi", "Kemi Fashola"];
+const MALE = ["Obinna Obiora", "Wale Bakare", "Musa Garba", "Ikenna Okafor", "Seun Adebayo", "Abdullahi Lawal", "Chidi Nwankwo", "Femi Ogun", "Aliyu Sule", "Nnamdi Ibe", "Dapo Ajayi", "Bayo Fashola"];
+
+/** The stakeholder's name: always the same for a company and level, in the workday's voice. */
+export function stakeholderName(slug: string, level: string, voice: "female" | "male") {
+  const seed = [...`${slug}:${level}`].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const pool = voice === "male" ? MALE : FEMALE;
+  return pool[seed % pool.length];
+}
+
+/** Deliverables named for a practice client, said for a company's own product. */
+export const SIMULATION_DELIVERABLES: Record<string, string> = {
+  "a menu API": "a product API",
   "a bookings API": "an orders API",
   "a family safety check-up": "a staff account safety check-up",
+  "a small-business security audit": "a security audit",
+  "a company security programme": "a security programme",
+  "an organised client week": "an organised support week",
+  "a full week of client support": "a full week of customer support",
+  "a client report and written processes": "a support report and written processes",
+  "a client onboarding and support project": "a customer onboarding and support project",
+  "a complete client support service": "a complete customer support service",
+  "a client campaign and proposal": "a campaign and proposal",
+  "a client campaign with budget and forecast": "a campaign with budget and forecast",
+  "a complete AI content service": "a complete AI content workflow",
+  "an automated order process": "an automated request process",
+  "a live business website": "a live product website",
+  "an online store": "a product site with sign-ups",
+  "a business website with a handover guide": "a product website with a handover guide",
 };

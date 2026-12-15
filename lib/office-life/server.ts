@@ -110,7 +110,7 @@ async function atSimulationCompany(content: OfficeLifeContent, applicationId: st
     if (!simulation) return content;
     if (!(await simulationEnabledFor(simulation.userId))) return content;
     const hiring = simulation.status === "CHOSEN" || simulation.status === "APPLIED";
-    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company, levelName);
+    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company, levelName, track);
   } catch (error) {
     console.error("Office Life: company simulation unavailable", error);
     return content;

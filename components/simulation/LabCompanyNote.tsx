@@ -38,8 +38,8 @@ export default function LabCompanyNote() {
     <p className="mt-3 flex gap-2 rounded-xl border border-[#d8e9d2] bg-[#f3faf0] p-3 text-[13px] leading-5 text-slate-700">
       <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3d8a2a]" aria-hidden="true" />
       <span>
-        <strong className="text-[#1C1D52]">Practice brief.</strong> This exercise uses a practice client, so it can check your work automatically. At {company.name}, you use the same skills for{" "}
-        <strong className="text-[#1C1D52]">{client.company}</strong> ({client.name}, {client.role.split(",")[0]}) on {office.project?.name ?? "your project"}.
+        <strong className="text-[#1C1D52]">Practice brief.</strong> This exercise uses a practice business, so it can check your work automatically. At {company.name}, you use the same skills on{" "}
+        <strong className="text-[#1C1D52]">{office.project?.name ?? "your project"}</strong>, for {client.company} ({client.name}, {client.role.split(",")[0]}).
       </span>
     </p>
   );

@@ -10,7 +10,7 @@ import { readinessFor, readinessReport, taskPercent } from "../lib/simulation/re
 import { recommend } from "../lib/simulation/recommend";
 import { buildRoleProfile, buildTaskBrief, personasFor, roleTitle, simEmailFor, staffIdFor, type SimCompany } from "../lib/simulation/role";
 import { rethemeOfficeLife } from "../lib/simulation/office-life";
-import { SIMULATION_CLIENTS } from "../data/simulation-clients";
+import { SIMULATION_WORK, stakeholderRole } from "../data/simulation-clients";
 import { defaultOfficeLifeContent } from "../lib/office-life/content";
 import { inSentence, taskCompetencies, trackFamily } from "../lib/simulation/tracks";
 
@@ -209,29 +209,35 @@ test("office life retheme swaps the company everywhere", () => {
   assert.ok(!text.includes(content.company.domain), "old domain is gone");
 });
 
-test("each company brings its own clients: no practice client is left, and the client never runs the hiring", () => {
+test("the work is for the company itself: its own product, asked for by its own team, and no practice client is left", () => {
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Professional"] as const;
   for (const seed of SIMULATION_COMPANIES)
     for (const track of TRACKS)
       for (const level of LEVELS) {
         const content = defaultOfficeLifeContent(track, level);
-        const out = rethemeOfficeLife(content, { slug: seed.slug, name: seed.name, tagline: seed.tagline }, level);
+        const out = rethemeOfficeLife(content, { slug: seed.slug, name: seed.name, tagline: seed.tagline }, level, track);
         const label = `${seed.slug} / ${track} / ${level}`;
-        const pick = SIMULATION_CLIENTS[seed.slug][level];
-        assert.equal(out.clientCompany, pick.company, label);
-        assert.equal(out.cast.client.role, `${pick.role}, ${pick.company}`, label);
-        assert.match(out.cast.client.email, /\.client\.sim\.sabirole\.com$/, label);
+        const work = SIMULATION_WORK[seed.slug][level];
+        assert.equal(out.clientCompany, work.team, label);
+        assert.ok(out.project.endsWith(`for ${work.product}`), `${label}: ${out.project}`);
+        assert.equal(out.cast.client.role, `${stakeholderRole(track)}, ${work.team}`, label);
+        assert.ok(out.cast.client.email.endsWith(`@${seed.slug}.sim.sabirole.com`), `${label}: ${out.cast.client.email}`);
+        assert.match(out.clientCompany, /'s .+ team$/, `${label}: one of the company's teams`);
         const text = JSON.stringify(out);
         const oldFirst = content.cast.client.name.replace(/^Dr /, "").split(" ")[0];
-        for (const gone of [content.clientCompany, content.clientBusiness, content.cast.client.name, content.cast.client.email, ...(oldFirst === pick.female.split(" ")[0] || oldFirst === pick.male.split(" ")[0] ? [] : [oldFirst])])
-          assert.ok(!new RegExp(`\\b${escapeRegExp(gone)}\\b`).test(text), `${label}: "${gone}" is gone`);
-        assert.ok(!/bakery|cakes?\b/i.test(JSON.stringify(out.workdays)), `${label}: no bakery`);
+        const newFirst = out.cast.client.name.split(" ")[0];
+        for (const gone of [content.clientCompany, content.clientBusiness, content.cast.client.name, content.cast.client.email, ...(oldFirst === newFirst || (Object.values(content.cast).some((person) => person.id !== "client" && person.name.split(" ")[0] === oldFirst)) ? [] : [oldFirst])])
+          if (!`${work.team} ${work.product}`.includes(gone)) assert.ok(!new RegExp(`\\b${escapeRegExp(gone)}\\b`).test(text), `${label}: "${gone}" is gone`);
+        assert.ok(!/bakery|cakes?\b|\bclient's company\b/i.test(JSON.stringify(out.workdays)), `${label}: no practice client`);
+        assert.ok(!text.includes(`${work.product} for ${work.product}`) && !text.includes(`for ${work.product} for `), `${label}: reads once, not "for X for X"`);
+        // The requester is nobody else on the team.
+        const others = (["ceo", "manager", "supporter", "challenger"] as const).map((id) => out.cast[id].name.split(" ")[0]);
+        assert.ok(!others.includes(newFirst), `${label}: ${newFirst} is a new person`);
         // Hiring (the Beginner's first workday) is done by the company's people.
         for (const step of out.workdays[0].steps.filter((item) => item.id.startsWith("w1-") && level === "Beginner")) {
           if (step.kind === "inbox") assert.notEqual(step.from, "client", `${label} ${step.id}`);
           if (step.kind === "email") assert.ok(!step.to.includes("client"), `${label} ${step.id}`);
           if (step.kind === "meeting") assert.ok(!step.participants.includes("client"), `${label} ${step.id}`);
-          assert.ok(!JSON.stringify(step).includes(out.cast.client.name), `${label} ${step.id}: the client isn't in the hiring`);
         }
       }
 });

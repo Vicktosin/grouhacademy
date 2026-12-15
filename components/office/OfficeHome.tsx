@@ -203,7 +203,7 @@ export default function OfficeHome({ office, workdays, unread, plan, opening, on
           <ul className="mt-4 space-y-2">
             {notes.map((note) => (
               <li key={note.who + note.step} className="rounded-xl bg-[#F8FAFD] p-3">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500"><MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" /> {note.who === "Client" ? "Client feedback" : "From your manager"} · {note.fromName} · {note.step} · {note.score}/100</p>
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500"><MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" /> {note.who === "Client" ? (office.simulation.chosen ? "Stakeholder feedback" : "Client feedback") : "From your manager"} · {note.fromName} · {note.step} · {note.score}/100</p>
                 <p className="mt-1 line-clamp-4 text-sm leading-6 text-slate-700">{note.reply}</p>
               </li>
             ))}
@@ -249,7 +249,7 @@ export default function OfficeHome({ office, workdays, unread, plan, opening, on
               <p key={person.name} className="rounded-xl bg-[#F8FAFD] px-3 py-2 text-xs text-slate-600"><span className="font-semibold text-[#1C1D52]">{person.name}</span> · {person.role}</p>
             ))}
             {org.client && (
-              <p className="rounded-xl bg-[#F8FAFD] px-3 py-2 text-xs text-slate-600">Client: <span className="font-semibold text-[#1C1D52]">{org.client.name}</span>, {org.client.role.includes(org.client.company) ? org.client.role : `${org.client.role} at ${org.client.company}`}</p>
+              <p className="rounded-xl bg-[#F8FAFD] px-3 py-2 text-xs text-slate-600">{office.simulation.chosen ? "You're doing the work for" : "Client"}: <span className="font-semibold text-[#1C1D52]">{org.client.name}</span>, {org.client.role.includes(org.client.company) ? org.client.role : `${org.client.role} at ${org.client.company}`}</p>
             )}
           </div>
         )}
