@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Loader2, Reply, Search, Send } from "lucide-react";
+import { officeActivity } from "@/lib/notify/client";
 
 // The simulated mailbox: inbox, search, a thread view and replies. Replies
 // only ever go back to the colleague who wrote; there's no address field.
@@ -15,11 +16,11 @@ const when = (iso: string) => {
   return date.toLocaleString("en-GB", today ? { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" } : { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 };
 
-export default function MailView({ onUnreadChange }: { onUnreadChange?: (count: number) => void }) {
+export default function MailView({ onUnreadChange, initialOpen = null }: { onUnreadChange?: (count: number) => void; /** Open this message first (from a notification). */ initialOpen?: string | null }) {
   const [messages, setMessages] = useState<Summary[] | null>(null);
   const [simEmail, setSimEmail] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [error, setError] = useState("");
 
   const load = useCallback(async (q = "") => {
@@ -98,6 +99,7 @@ function Thread({ id, onBack }: { id: string; onBack: () => void }) {
     setMessages(data.messages);
     setReply("");
     setComposing(false);
+    officeActivity();
   }
 
   const root = messages?.[0];

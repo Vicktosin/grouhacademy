@@ -21,7 +21,15 @@ export type Guide = {
   /** Other useful places for this step (resources, Practice Lab, mail). */
   also: GuideAction[];
   mode: "cohort" | "self-paced" | "waiting" | null;
+  /** Click by click, where to go and what to press ("Show me how"). */
+  steps?: string[];
+  /** A workday step the desk can open straight away when the intern is already there. */
+  focus?: { day: number; stepId: string } | null;
+  /** What just happened, in one line ("Ada replied to your email: 78/100"). */
+  update?: string | null;
 };
+
+export const HELP = "/internship/dashboard/help";
 
 export const OFFICE = "/internship/dashboard/office";
 const TASKS = "/internship/dashboard/tasks";
@@ -71,7 +79,7 @@ export async function guideFor(userId: string, preview: boolean): Promise<Guide>
   if (fromTasks) return { ...fromTasks, also: [...fromTasks.also, ...mail], mode };
 
   if (mail.length)
-    return { key: "mail", headline: "You've got mail", message: `There ${simulation.unread === 1 ? "is a new message" : `are ${simulation.unread} new messages`} waiting in your office mail.`, action: { label: "Read my mail", href: `${OFFICE}?tab=mail` }, also: [], mode };
+    return { key: "mail", headline: "You've got mail", message: `There ${simulation.unread === 1 ? "is a new message" : `are ${simulation.unread} new messages`} waiting in your office mail.`, action: { label: "Read my mail", href: `${OFFICE}?tab=mail` }, also: [], mode, steps: ["Open My Office", "Press the Mail tile", "Open the emails with a green dot (newest first)", "If someone asks you something, press Reply"] };
 
   if (office.allDone) {
     const application = await getPrisma().internshipApplication.findFirst({
@@ -112,40 +120,102 @@ function officeStep(office: OfficeLifeProgress, mode: Guide["mode"]): Omit<Guide
   const step = current.step;
   const company = office.company.name;
   const manager = office.people.find((person) => person.id === "manager");
+  const focus = { day: current.day, stepId: step.id };
+  const progress = ` (step ${current.stepsDone + 1} of ${current.stepsTotal})`;
 
-  const soon = current.interviewPending && !step.interview ? " Your interview is coming up today, right after this." : "";
+  // What just happened: the last reply today, if it's recent.
+  const last = office.feedback[0];
+  const recent = last && last.day === current.day && Date.now() - new Date(last.at).getTime() < 3 * 60 * 60 * 1000;
+  const update = recent
+    ? last.kind === "meeting"
+      ? `Meeting done: "${last.step}". ${firstName(last.fromName)} scored it ${last.score}/100.`
+      : `${firstName(last.fromName)} replied to your ${last.kind === "email" ? "email" : last.kind === "report" ? "report" : "work"}: ${last.score}/100.`
+    : null;
+
+  const soon = current.interviewPending && !step.interview ? " Your interview comes up later today." : "";
 
   if (!current.clockedIn) {
+    const clockIn = [`Open Workday ${current.day} in My Office`, "Press “Clock in and start work”", "Your first email arrives straight away"];
     if (current.interviewPending)
-      return { key: "interview", headline: `Your interview at ${company}`, message: `First things first: your interview with ${company}. Clock in at your office and work through the day: the interview comes up early. Be yourself and use examples.${due}`, action: { label: "Go to my interview", href }, also: [], };
-    return { key: `clock-in:${current.day}`, headline: `Workday ${current.day} is open`, message: `"${current.title}". Clock in at your office to start the day.${due}`, action: { label: "Clock in", href }, also: [] };
+      return { key: "interview", headline: `Your interview at ${company}`, message: `First things first: your interview with ${company}. Clock in to start the day: the interview comes up early. Be yourself and use examples.${due}`, action: { label: "Clock in", href }, also: [{ label: "Learn more", href: HELP }], steps: clockIn, focus: null, update };
+    return { key: `clock-in:${current.day}`, headline: `Workday ${current.day} is open`, message: `"${current.title}". Clock in at your office to start the day.${due}`, action: { label: "Clock in", href }, also: [{ label: "Learn more", href: HELP }], steps: clockIn, focus: null, update };
   }
 
+  const who = list(step.with.map(firstName));
   switch (step.kind) {
-    case "meeting":
+    case "meeting": {
+      const join = ["Open the Meet tab in your workday", "Press “Join now”", "When it's your turn, type or press “Speak” to answer, then send", "At the end, press “Leave the meeting”"];
       if (step.interview)
-        return { key: "interview", headline: "Time for your interview", message: `${list(step.with.map(firstName))} ${step.with.length === 1 ? "is" : "are"} ready for you. Answer in your own words and give examples. You've got this.${due}`, action: { label: "Join my interview", href }, also: [] };
+        return { key: `interview:${step.id}`, headline: "Time for your interview", message: `${who} ${step.with.length === 1 ? "is" : "are"} waiting for you in Meet${progress}. Answer in your own words and give examples. You've got this.${due}`, action: { label: "Join my interview", href }, also: [{ label: "Interview tips", href: HELP }], steps: join, focus, update };
       return {
         key: `meeting:${step.id}`,
-        headline: step.with.includes(manager?.name ?? "") ? `${firstName(manager?.name ?? "Your manager")} wants to meet you` : "You have a meeting",
-        message: `"${step.title}" with ${list(step.with.map(firstName))}. Join from your office.${due}`,
+        headline: step.with.includes(manager?.name ?? "") ? `${firstName(manager?.name ?? "Your manager")} is waiting in a meeting` : "Your meeting is starting",
+        message: `"${step.title}" with ${who}${progress}. Join it in the Meet tab.${soon}${due}`,
         action: { label: "Join the meeting", href },
         also: [],
+        steps: join,
+        focus,
+        update,
       };
-    case "inbox":
-      return { key: `mail:${step.id}`, headline: `New mail from ${firstName(step.with[0] ?? "the office")}`, message: `${step.title}. Open it in your office to see what's next.${soon}${due}`, action: { label: "Read it", href }, also: [] };
+    }
+    case "inbox": {
+      const subject = step.subject ?? step.title;
+      const invite = /interview/i.test(subject) && /invit/i.test(`${subject} ${step.id}`);
+      const offer = /offer/i.test(subject);
+      const headline = invite
+        ? `You're invited to an interview!`
+        : offer
+          ? `${company} sent you an offer!`
+          : `New email from ${firstName(step.with[0] ?? "the office")}`;
+      const message = invite
+        ? `${firstName(step.with[0] ?? "The team")} has invited you to interview at ${company}. Read the invitation: it tells you what happens next${progress}.${due}`
+        : offer
+          ? `Open "${subject}" and read it carefully${progress}.${due}`
+          : `"${subject}" is waiting in your Mail${progress}. Read it: the next step opens after.${soon}${due}`;
+      return {
+        key: `mail:${step.id}`,
+        headline,
+        message,
+        action: { label: "Read the email", href },
+        also: [],
+        steps: ["Open the Mail tab in your workday", `Click the email from ${firstName(step.with[0] ?? "your team")}: "${subject}"`, "Read it to the end"],
+        focus,
+        update,
+      };
+    }
     case "email":
-      return { key: `reply:${step.id}`, headline: "A reply is waiting on you", message: `${step.title}. Write it from your office mail.${soon}${due}`, action: { label: "Write the email", href }, also: [] };
+      return {
+        key: `reply:${step.id}`,
+        headline: `${who || "Your team"} ${step.with.length > 1 ? "are" : "is"} waiting for your email`,
+        message: `${step.title}${progress}. They'll reply within a minute of you sending it.${soon}${due}`,
+        action: { label: "Write the email", href },
+        also: [{ label: "How to write a work email", href: HELP }],
+        steps: ["Open the Mail tab in your workday", "Press “Write it” in the yellow task bar", `Choose ${who || "who it's for"} in “To”, add a subject, write your email`, "Press Send"],
+        focus,
+        update,
+      };
     case "work":
       return {
         key: `work:${step.id}`,
         headline: "Time to do the work",
-        message: `${step.title}. Do it at your desk in the Practice Lab, then report back in your office.${due}`,
+        message: `${step.title}${progress}. Do it at your desk in the Practice Lab, then come back and send it from Reports.${due}`,
         action: { label: "Open my desk", href: step.labScenarioId ? `${LAB}/${step.labScenarioId}` : LAB },
-        also: [{ label: "Back to my office", href }, { label: "Resource Library", href: RESOURCES }],
+        also: [{ label: "Back to my workday", href }, { label: "Resource Library", href: RESOURCES }],
+        steps: ["Read the task in the Reports tab of your workday", "Do the work in the Practice Lab (Open my desk)", "Back in Reports, write a short summary, add a link, press Send"],
+        focus: null,
+        update,
       };
     case "report":
-      return { key: `report:${step.id}`, headline: "Wrap up your day", message: `${step.title}: tell your manager what you did, what's blocking you, and what's next.${due}`, action: { label: "Write my report", href }, also: [] };
+      return {
+        key: `report:${step.id}`,
+        headline: "Wrap up your day",
+        message: `${step.title}${progress}: tell ${firstName(manager?.name ?? "your manager")} what you did, what's blocking you, and what's next.${due}`,
+        action: { label: "Write my report", href },
+        also: [],
+        steps: ["Open the Reports tab in your workday", "Fill in each box in a sentence or two", `Press “Send to ${firstName(manager?.name ?? "your manager")}”`],
+        focus,
+        update,
+      };
     default:
       return null;
   }

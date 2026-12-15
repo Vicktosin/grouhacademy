@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Inbox, Loader2, PenSquare, Reply, Send, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feedback } from "@/lib/office-life/grade";
 import type { PersonId } from "@/lib/office-life/story";
 import { Avatar, CoachCard, personById, timeLabel, type Act, type DayData, type PersonView, type StepView } from "./shared";
@@ -90,7 +90,18 @@ function mailbox(day: DayData): Mail[] {
 
 const snippet = (text: string) => text.replace(/\s+/g, " ").slice(0, 90);
 
-export default function MailApp({ day, act, onSent }: { day: DayData; act: Act; onSent: (message: string) => void }) {
+export default function MailApp({
+  day,
+  act,
+  onSent,
+  focus = null,
+}: {
+  day: DayData;
+  act: Act;
+  onSent: (message: string) => void;
+  /** Open this email, or "compose" for a new one (from a notification or Sabi). */
+  focus?: { id: string; n: number } | null;
+}) {
   const [folder, setFolder] = useState<"inbox" | "sent">("inbox");
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ to: PersonId[]; cc: PersonId[]; subject: string; body: string } | null>(null);
@@ -111,6 +122,25 @@ export default function MailApp({ day, act, onSent }: { day: DayData; act: Act; 
     setError(null);
     setDraft({ to: [], cc: [], subject: "", body: "", ...prefill });
   }
+
+  // A notification or Sabi asked for an email: open it once per request.
+  const handled = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focus || handled.current === focus.n) return;
+    handled.current = focus.n;
+    if (focus.id === "compose") {
+      // Choosing who it goes to is part of the task, so nothing is filled in.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the compose window once per request (focus.n)
+      if (emailStep) compose();
+      return;
+    }
+    const mail = mails.find((item) => item.id === focus.id);
+    if (!mail) return;
+    setFolder("inbox");
+    void openMail(mail);
+    // Runs per request (focus.n), not when the mailbox changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   async function send() {
     if (!draft || !emailStep) return;

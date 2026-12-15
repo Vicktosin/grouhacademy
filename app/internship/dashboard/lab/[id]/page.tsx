@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import TaskBriefBlock from "@/components/simulation/TaskBrief";
+import LabCompanyNote from "@/components/simulation/LabCompanyNote";
 import InternshipShell from "@/components/InternshipShell";
 import LabWorkspace from "@/components/LabWorkspace";
 import AdsSimulator from "@/components/AdsSimulator";
@@ -152,6 +153,7 @@ export default function LabExercisePage({
                   <TaskBriefBlock taskId={taskId} single />
                 </div>
               )}
+              <LabCompanyNote />
               <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">
                 {lab.brief}
               </p>

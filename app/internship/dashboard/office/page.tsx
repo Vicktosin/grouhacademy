@@ -109,7 +109,7 @@ function OfficePageContent() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to my office
         </Link>
         <h1 className="mb-3 text-2xl font-bold text-[#1C1D52]">{TABS[tab]}</h1>
-        {tab === "mail" ? <MailView onUnreadChange={(count) => { setUnread(count); refreshGuide(); }} /> : tab === "board" ? <BoardView /> : <ReportView />}
+        {tab === "mail" ? <MailView key={params.get("open") ?? "inbox"} initialOpen={params.get("open")} onUnreadChange={(count) => { setUnread(count); refreshGuide(); }} /> : tab === "board" ? <BoardView /> : <ReportView />}
       </div>
     );
 

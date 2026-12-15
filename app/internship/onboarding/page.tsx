@@ -506,6 +506,9 @@ function OnboardingFlow() {
               So we can reach you and set you up well.
             </p>
             <div className="mt-5 space-y-5 rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(28,29,82,0.08)]">
+              {questions.length === 0 && (
+                <p className="text-sm text-slate-600">Nothing else we need from you here. Press Continue.</p>
+              )}
               {questions.map((question) => {
                 const { label, hint } = questionLabel(question);
                 const value = answers[question.id] ?? "";

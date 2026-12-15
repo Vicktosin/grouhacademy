@@ -14,6 +14,7 @@ import AchievementCelebration from "./AchievementCelebration";
 import AnnouncementPopup from "./AnnouncementPopup";
 import GraduationModal from "./graduation/GraduationModal";
 import GuideBanner from "./guide/GuideBanner";
+import OfficeNotifier from "./office/OfficeNotifier";
 import { Menu, X, LockKeyhole, Loader2, AlertCircle } from "lucide-react";
 
 // Routes reachable before the acceptance fee is paid — onboarding and its
@@ -154,6 +155,7 @@ export default function InternshipShell({
         <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-2">
           {/* Sabi, the guide: what to do now, on every page. */}
           {status?.acceptanceFeePaid && !showPaywall && <GuideBanner />}
+          {status?.acceptanceFeePaid && !showPaywall && <OfficeNotifier />}
           <DashboardBanner />
           {children}
         </main>

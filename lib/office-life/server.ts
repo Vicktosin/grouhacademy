@@ -110,7 +110,7 @@ async function atSimulationCompany(content: OfficeLifeContent, applicationId: st
     if (!simulation) return content;
     if (!(await simulationEnabledFor(simulation.userId))) return content;
     const hiring = simulation.status === "CHOSEN" || simulation.status === "APPLIED";
-    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company);
+    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company, levelName);
   } catch (error) {
     console.error("Office Life: company simulation unavailable", error);
     return content;
@@ -513,6 +513,8 @@ export async function officeLifeProgress(userId: string, preview: boolean) {
             kind: step.kind,
             title: step.title,
             interview: isInterviewStep(step),
+            /** An email to read: its subject (an invitation, an offer...). */
+            subject: step.kind === "inbox" ? step.subject : null,
             with: step.kind === "meeting" ? step.participants.map(nameOf) : step.kind === "inbox" ? [nameOf(step.from)] : step.kind === "email" ? step.to.map(nameOf) : [],
             labScenarioId: step.kind === "work" ? (step.labScenarioId ?? null) : null,
           },

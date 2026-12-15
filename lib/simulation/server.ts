@@ -1,4 +1,4 @@
-import { Prisma } from "@/generated/prisma/client";
+import { LearnerAudience, Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { getInternTaskContext } from "@/lib/intern-tasks";
 import { getInternTasksWithOfficeLife } from "@/lib/office-life/task-list";
@@ -262,7 +262,31 @@ async function deliver(simulationId: string, toEmail: string, drafts: MailDraft[
     })),
     skipDuplicates: true,
   });
+  if (result.count > 0) await notifyMail(simulationId, drafts, result.count);
   return result.count;
+}
+
+/**
+ * New company mail also goes in the intern's notifications (the bell), so
+ * mail that arrived while they were away is waiting for them. Never blocks
+ * the mail itself.
+ */
+async function notifyMail(simulationId: string, drafts: MailDraft[], count: number) {
+  try {
+    const simulation = await getPrisma().userSimulation.findUnique({ where: { id: simulationId }, select: { userId: true, company: { select: { name: true } } } });
+    if (!simulation) return;
+    const latest = drafts[drafts.length - 1];
+    await getPrisma().notification.create({
+      data: {
+        userId: simulation.userId,
+        title: count === 1 ? `New email at ${simulation.company.name}` : `${count} new emails at ${simulation.company.name}`,
+        message: `From ${latest.from.name}: "${latest.subject.slice(0, 120)}". Open My Office, then Mail, to read ${count === 1 ? "it" : "them"}.`,
+        audience: LearnerAudience.INTERNSHIP,
+      },
+    });
+  } catch (error) {
+    console.error("Company Simulation: couldn't add the mail notification", error);
+  }
 }
 
 /**

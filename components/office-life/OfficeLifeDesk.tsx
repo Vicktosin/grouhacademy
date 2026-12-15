@@ -1,12 +1,15 @@
 "use client";
 
 import { ArrowLeft, Check, ClipboardList, Clock, Lock, Mail, Video } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FullscreenToggle } from "@/components/FullscreenFrame";
 import MailApp from "./MailApp";
 import MeetApp from "./MeetApp";
 import ReportsApp from "./ReportsApp";
-import type { Act, DayData, StepView } from "./shared";
+import { initials, personById, type Act, type DayData, type StepView } from "./shared";
+import NoticeCard, { type Notice } from "@/components/office/NoticeCard";
+import { DESK_FOCUS_EVENT, refreshGuide } from "@/components/guide/GuideBanner";
+import { markShown, officeActivity, playChime, wasShown } from "@/lib/notify/client";
 import { checkForAchievements } from "@/lib/achievement-events";
 import { companyLogoForDomain } from "@/lib/simulation/logos";
 
@@ -20,10 +23,50 @@ const appFor = (step: StepView | undefined): App =>
 
 const ICON = { inbox: Mail, email: Mail, meeting: Video, report: ClipboardList, work: ClipboardList } as const;
 
+const noticeId = (day: number, stepId: string) => `ol:${day}:${stepId}`;
+const firstName = (name: string) => name.split(" ")[0];
+const names = (list: string[]) => (list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+
+/** The pop-up for a step that has just arrived: who it's from and the button that opens it. */
+export function noticeForStep(day: DayData, step: StepView): Notice & { stepId: string } {
+  const person = (id: Parameters<typeof personById>[1]) => personById(day.people, id);
+  const base = { id: noticeId(day.day, step.id), stepId: step.id };
+  switch (step.kind) {
+    case "inbox": {
+      const from = person(step.from);
+      return { ...base, kind: "mail", from: initials(from.name), title: `New email from ${firstName(from.name)}`, body: step.subject, action: "Open it" };
+    }
+    case "meeting": {
+      const who = step.participants.map((id) => person(id));
+      const interview = step.meetingType === "interview";
+      return {
+        ...base,
+        kind: "meeting",
+        from: initials(who[0]?.name ?? "M"),
+        title: interview ? "Your interview is starting" : `${names(who.map((p) => firstName(p.name)))} ${who.length === 1 ? "is" : "are"} waiting in a meeting`,
+        body: step.title,
+        action: "Join now",
+      };
+    }
+    case "email": {
+      const to = step.to.map((id) => person(id));
+      return { ...base, kind: "email", from: initials(to[0]?.name ?? "E"), title: `${names(to.map((p) => firstName(p.name)))} ${to.length === 1 ? "needs" : "need"} an email from you`, body: step.task, action: "Write it" };
+    }
+    case "report":
+      return { ...base, kind: "report", from: null, title: "Time to send your report", body: step.title, action: "Write it" };
+    default:
+      return { ...base, kind: "work", from: null, title: "New task for you", body: step.title, action: "See the task" };
+  }
+}
+
 export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; onBack: () => void }) {
   const [day, setDay] = useState(initial);
   const [app, setApp] = useState<App>(() => appFor(initial.steps.find((step) => step.available)));
   const [toast, setToast] = useState<string | null>(null);
+  const [notice, setNotice] = useState<(Notice & { stepId: string | null }) | null>(null);
+  // Asks Mail to open an email ("compose" for a new one); n makes each request new.
+  const [mailFocus, setMailFocus] = useState<{ id: string; n: number } | null>(null);
+  const noticeTimer = useRef<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const current = day.steps.find((step) => step.available);
   const logo = companyLogoForDomain(day.company.domain);
@@ -39,6 +82,50 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
     return () => clearTimeout(timer);
   }, [toast]);
 
+  /** Show a pop-up once (it's remembered across pages), with the chime. */
+  const announce = useCallback((next: Notice & { stepId: string | null }, delay: number) => {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => {
+      if (wasShown(next.id)) return;
+      markShown(next.id);
+      setNotice(next);
+      playChime();
+    }, delay);
+  }, []);
+  useEffect(() => () => {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+  }, []);
+
+  /** Open whatever the step needs: the email, a new email, the meeting or the report. */
+  const openStep = useCallback(
+    (stepId: string | null) => {
+      setNotice(null);
+      const step = day.steps.find((item) => item.id === stepId) ?? day.steps.find((item) => item.available);
+      if (!step) return;
+      setApp(appFor(step));
+      if (step.kind === "inbox") setMailFocus({ id: step.id, n: Date.now() });
+      if (step.kind === "email") setMailFocus({ id: "compose", n: Date.now() });
+    },
+    [day],
+  );
+
+  // Arriving at the desk with something waiting: say so.
+  useEffect(() => {
+    if (current && day.clockedInAt) announce(noticeForStep(day, current), 700);
+    // Only on arrival; later steps are announced as they come.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sabi's button, pressed while already here, opens the step.
+  useEffect(() => {
+    const onFocus = (event: Event) => {
+      const detail = (event as CustomEvent<{ day: number; stepId: string }>).detail;
+      if (detail?.day === day.day) openStep(detail.stepId);
+    };
+    window.addEventListener(DESK_FOCUS_EVENT, onFocus);
+    return () => window.removeEventListener(DESK_FOCUS_EVENT, onFocus);
+  }, [day.day, openStep]);
+
   const act: Act = useCallback(
     async (body) => {
       const response = await fetch(`/api/internship/office-life/${day.day}`, {
@@ -52,18 +139,25 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
       // When the work moves to a new step, open the app it needs.
       const before = day.steps.find((step) => step.available)?.id;
       const after = next.steps.find((step) => step.available);
-      if (after && after.id !== before) setApp(appFor(after));
+      // An email being sent opens its reply first; the next step is announced a moment later.
+      const replying = body.action === "email";
+      if (after && after.id !== before && !replying) setApp(appFor(after));
       setDay(next);
+      if (after && after.id !== before) announce(noticeForStep(next, after), replying ? 2200 : 900);
+      if (!day.completedAt && next.completedAt)
+        announce({ id: noticeId(next.day, "done"), stepId: null, kind: "done", from: null, title: "Workday complete!", body: `Your score: ${next.score}/100. Sabi has your next step.`, action: "Back to My Office" }, replying ? 2200 : 900);
       checkForAchievements();
+      officeActivity();
+      refreshGuide();
       return null;
     },
-    [day],
+    [day, announce],
   );
 
   const clock = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#DADCE0] bg-white shadow-[0_8px_24px_rgba(28,29,82,0.09)]" style={{ fontFamily: "Roboto, Arial, sans-serif" }}>
+    <div className="relative overflow-hidden rounded-2xl border border-[#DADCE0] bg-white shadow-[0_8px_24px_rgba(28,29,82,0.09)]" style={{ fontFamily: "Roboto, Arial, sans-serif" }}>
       <header className="flex flex-wrap items-center gap-3 border-b border-[#E8EAED] bg-white px-4 py-2.5">
         <button type="button" onClick={onBack} aria-label="All workdays" className="rounded-full p-2 text-[#5F6368] hover:bg-[#F1F3F4]">
           <ArrowLeft className="h-5 w-5" />
@@ -165,11 +259,21 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
               })}
             </nav>
             <div className="min-h-0 flex-1">
-              {app === "mail" && <MailApp day={day} act={act} onSent={setToast} />}
+              {app === "mail" && <MailApp day={day} act={act} onSent={setToast} focus={mailFocus} />}
               {app === "meet" && <MeetApp day={day} act={act} onDone={setToast} />}
               {app === "reports" && <ReportsApp day={day} act={act} onSent={setToast} />}
             </div>
           </div>
+        </div>
+      )}
+
+      {notice && (
+        <div className="fixed right-3 top-20 z-[95] sm:right-5">
+          <NoticeCard
+            notice={notice}
+            onDismiss={() => setNotice(null)}
+            onAction={() => (notice.kind === "done" ? onBack() : openStep(notice.stepId))}
+          />
         </div>
       )}
 
