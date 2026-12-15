@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     // workday (lib/office-life/tasks), never by hand.
     if (task.officeLifeDay !== null)
       return NextResponse.json(
-        { error: `This task is done in Office Life. Finish workday ${task.officeLifeDay} and it's submitted for you.` },
+        { error: `This task is done in My Office. Finish workday ${task.officeLifeDay} and it's submitted for you.` },
         { status: 409 },
       );
 

@@ -34,7 +34,7 @@ export default function ChooseLearningModePage() {
       .then((data) => {
         if (!data) return;
         // Already chosen (or not paid yet): nothing to choose here.
-        if (!data.needsChoice) router.replace("/internship/dashboard");
+        if (!data.needsChoice) router.replace("/internship/dashboard/office");
         else setState(data);
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Unable to load your options."));
@@ -53,7 +53,7 @@ export default function ChooseLearningModePage() {
       if (!response.ok) throw new Error(data?.error ?? "Unable to save your choice.");
       // The shell's cached status said "needs a choice".
       clearCachedJson();
-      router.replace(mode === "SELF_PACED" ? "/internship/dashboard/tasks" : "/internship/dashboard");
+      router.replace("/internship/dashboard/office");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save your choice.");
       setSaving(null);

@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import TaskBriefBlock from "@/components/simulation/TaskBrief";
 import InternshipShell from "@/components/InternshipShell";
 import LabWorkspace from "@/components/LabWorkspace";
 import AdsSimulator from "@/components/AdsSimulator";
@@ -145,6 +146,12 @@ export default function LabExercisePage({
                   </span>
                 )}
               </div>
+              {/* Company Simulation: the manager's brief for the linked task. */}
+              {lab.task && (
+                <div className="mt-3">
+                  <TaskBriefBlock taskId={taskId} single />
+                </div>
+              )}
               <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">
                 {lab.brief}
               </p>

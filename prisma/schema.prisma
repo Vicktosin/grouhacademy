@@ -290,6 +290,11 @@ model PlatformSettings {
   // cohort has none of its own (InternshipCohort.testimonialDriveUrl).
   testimonialDriveUrl          String?
 
+  // Company Simulation feature flag: OFF (today's experience), PREVIEW (only
+  // admins' "Experience as intern" accounts see it) or ON (every learner).
+  // OFF hides every simulation screen; no data is removed.
+  companySimulationMode        String  @default("OFF")
+
   // Notification settings
   notifyAdminOnRegistration  Boolean @default(true)
   notifyAdminOnPayment       Boolean @default(true)
@@ -419,6 +424,10 @@ model User {
   referredRegistrations ReferralAttribution[] @relation("ReferralReferrer")
   affiliateProfile    AffiliateProfile?
   affiliateReferredBy AffiliateReferral?  @relation("AffiliateReferredUser")
+
+  // Company Simulation: the learner's simulated job at a real company.
+  simulations      UserSimulation[]
+  simulationEvents SimulationEvent[]
 
   @@index([status])
 }
@@ -623,6 +632,8 @@ model InternshipApplication {
   interviews      InterviewSession[]
   selfPacedTasks  InternshipTask[]
   testimonial     InternTestimonial?
+  // Company Simulation for this track and level (null: none chosen).
+  simulation      UserSimulation?
 
   // One application per track per level: moving up a level adds a new one.
   @@unique([studentId, programId, levelId])
@@ -2547,4 +2558,181 @@ model InternshipGroupPool {
 
   @@unique([levelId, startDate])
   @@index([levelId])
+}
+
+// ---------------------------------------------------------------------------
+// Company Simulation: the virtual internship modelled on real, well-known
+// companies. Profiles are written in our own words from public sources; every
+// manager, HR officer and buddy is a fictional persona.
+
+enum SimulationStatus {
+  CHOSEN
+  APPLIED
+  HIRED
+  HIRED_WITH_PLAN
+  COMPLETED
+}
+
+enum SimMessageDirection {
+  IN
+  OUT
+}
+
+// A company learners can train for. `profile` holds the editable detail
+// (products, customers, tools per track, values, interview style, grading
+// emphasis, scenario themes, incidents, vocabulary, case questions), checked
+// by lib/simulation/profile.ts.
+model SimulationCompany {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  name           String
+  region         String
+  sector         String
+  tagline        String
+  accentColor    String    @default("#1C1D52")
+  profile        Json
+  sourceUrls     Json      @default("[]")
+  noticeText     String?
+  lastReviewedAt DateTime?
+  active         Boolean   @default(true)
+  sortOrder      Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  roles       CompanyTrackRole[]
+  simulations UserSimulation[]
+}
+
+// Admin edits to the role profile generated for a company and track. Without
+// a row, the role profile is built from the company profile and the track's
+// core competencies.
+model CompanyTrackRole {
+  id        String   @id @default(cuid())
+  companyId String
+  // Track key, as lib/simulation/tracks.ts derives it from the track name.
+  trackKey  String
+  overrides Json
+  updatedAt DateTime @updatedAt
+
+  company SimulationCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, trackKey])
+}
+
+// A learner's simulated job: one per application (track and level). Moving up
+// a level starts a new one, which is when the company can change.
+model UserSimulation {
+  id                String           @id @default(cuid())
+  userId            String           @db.Uuid
+  applicationId     String           @unique
+  companyId         String
+  status            SimulationStatus @default(CHOSEN)
+  noticeAcceptedAt  DateTime?
+  staffId           String?          @unique
+  simEmail          String?          @unique
+  // Fictional manager, HR, IT and buddy personas.
+  personas          Json?
+  // The learner's application answers.
+  applicationForm   Json?
+  // Interview attempts: questions, answers, per-competency scores, feedback.
+  interview         Json?
+  interviewScore    Int?
+  interviewAttempts Int              @default(0)
+  hiredAt           DateTime?
+  completedAt       DateTime?
+  // Cards the learner moved to In progress (task ids); the other columns
+  // come from each task's submission status.
+  board             Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application InternshipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  company     SimulationCompany     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  messages    SimMessage[]
+  standups    SimStandup[]
+  scores      CompetencyScore[]
+
+  @@index([userId])
+  @@index([companyId])
+}
+
+// The simulated mailbox. It lives only inside Sabirole: nothing is ever sent
+// to a real address.
+model SimMessage {
+  id           String              @id @default(cuid())
+  simulationId String
+  direction    SimMessageDirection @default(IN)
+  // Which trigger made it ("welcome:hr", "task:<id>:assigned"...): one
+  // message per key, so triggers can safely run again.
+  templateKey  String?
+  threadId     String?
+  fromName     String
+  fromRole     String
+  fromEmail    String
+  toEmail      String
+  subject      String
+  body         String
+  taskId       String?
+  // Whether the learner is asked to reply (a manager question, a customer).
+  replyExpected Boolean            @default(false)
+  // A learner reply's grade: { score, strengths, improvements }.
+  grade        Json?
+  readAt       DateTime?
+  createdAt    DateTime            @default(now())
+
+  simulation UserSimulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+
+  @@unique([simulationId, templateKey])
+  @@index([simulationId, createdAt])
+  @@index([threadId])
+}
+
+model SimStandup {
+  id           String   @id @default(cuid())
+  simulationId String
+  // Lagos calendar date, YYYY-MM-DD.
+  day          String
+  yesterday    String
+  today        String
+  blockers     String?
+  managerReply String?
+  createdAt    DateTime @default(now())
+
+  simulation UserSimulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+
+  @@unique([simulationId, day])
+}
+
+// Per-competency evidence from graded work, for the readiness report.
+model CompetencyScore {
+  id            String   @id @default(cuid())
+  simulationId  String
+  competencyKey String
+  // "task:<submissionId>" or "interview".
+  source        String
+  taskId        String?
+  score         Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  simulation UserSimulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+
+  @@unique([simulationId, competencyKey, source])
+  @@index([simulationId])
+}
+
+// Product analytics for the simulation funnel.
+model SimulationEvent {
+  id        String   @id @default(cuid())
+  userId    String?  @db.Uuid
+  companyId String?
+  name      String
+  props     Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([name, createdAt])
+  @@index([companyId])
 }

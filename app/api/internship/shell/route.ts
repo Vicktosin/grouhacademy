@@ -8,6 +8,7 @@ import {
   type InternshipAccessStatus,
 } from "@/lib/internship-access";
 import { audienceWhere } from "@/lib/learner-audience";
+import { simulationSummary } from "@/lib/simulation/server";
 
 // Everything the internship pages' shell needs, in one request: whether
 // the user may use the workspace (the dashboard's pages are static files,
@@ -31,6 +32,8 @@ export type ShellData = {
   mfaRequired?: true;
   /** An admin previewing the internship (the banner): where they're placed. */
   preview?: { track: string; level: string; cohort: string | null } | null;
+  /** Company Simulation: the Company link, the invitation to choose, unread mail. */
+  simulation?: { enabled: boolean; needsChoice: boolean; unread: number } | null;
 };
 
 const settle = <T,>(promise: Promise<T>, part: string) =>
@@ -56,7 +59,7 @@ export async function GET() {
 
   const prisma = getPrisma();
   const accessStatusLoad = getInternshipAccessStatus(userId);
-  const [workspace, accessStatus, profile, unreadCount, preview] = await Promise.all([
+  const [workspace, accessStatus, profile, unreadCount, preview, simulation] = await Promise.all([
     settle(
       internshipWorkspaceRedirect(userId).then((redirect) => ({ redirect })),
       "workspace access",
@@ -84,7 +87,8 @@ export async function GET() {
       "unread count",
     ),
     isPreviewSession().then((preview) => (preview ? describePreviewIntern(userId) : null)),
+    settle(simulationSummary(userId), "company simulation"),
   ]);
 
-  return NextResponse.json({ workspace, accessStatus, profile, unreadCount, preview } satisfies ShellData);
+  return NextResponse.json({ workspace, accessStatus, profile, unreadCount, preview, simulation } satisfies ShellData);
 }

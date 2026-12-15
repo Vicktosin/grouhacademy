@@ -130,6 +130,9 @@ function ResultCard({ result }: { result: VerificationResult }) {
     ...(certificate.periodLabel
       ? ([["Internship period", certificate.periodLabel]] as [string, string][])
       : []),
+    ...(certificate.simulatedCompany
+      ? ([["Work simulation", `Sabirole simulation modelled on ${certificate.simulatedCompany} (not employment with ${certificate.simulatedCompany})`]] as [string, string][])
+      : []),
     ["Date of issue", certificate.issuedAt],
     ["Certificate number", certificate.certificateNumber],
     ["Verification ID", certificate.verificationId],

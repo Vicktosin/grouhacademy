@@ -30,6 +30,7 @@ type EarnedCertificate = {
   issuedAt: string;
   revokedAt: string | null;
   revokedReason: string | null;
+  simulatedCompany?: string | null;
 };
 
 type CertificateData = {
@@ -330,6 +331,7 @@ export default function InternshipCertificatePage() {
             certificateNumber: shown.certificateNumber,
             verificationId: shown.verificationId,
             revokedAt: shown.revokedAt,
+            simulatedCompany: shown.simulatedCompany,
           })}
         />
         {earned.length > 1 && (

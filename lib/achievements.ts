@@ -299,7 +299,7 @@ export async function awardOfficeLifeClockIn(tx: Tx, event: OfficeLifeEvent) {
     ...event,
     trigger: "OFFICE_LIFE_CLOCK_IN",
     activityKey: `office-in:${event.programId}:${event.levelId}:${event.day}`,
-    accomplishment: { taskTitle: `Clocked in · Office Life Workday ${event.day}` },
+    accomplishment: { taskTitle: `Clocked in · My Office, workday ${event.day}` },
   });
 }
 
@@ -334,7 +334,7 @@ export async function awardOfficeLifeAchievement(tx: Tx, event: OfficeLifeEvent 
     trigger: "OFFICE_LIFE_COMPLETE",
     activityKey: `office-life:${event.programId}:${event.levelId}:${event.day}`,
     scorePercent: event.score,
-    accomplishment: { taskTitle: `Office Life · Workday ${event.day}`, score: event.score },
+    accomplishment: { taskTitle: `My Office · Workday ${event.day}`, score: event.score },
   });
 }
 

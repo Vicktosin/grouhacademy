@@ -21,7 +21,7 @@ export default function OfficeLifeTaskStatus({ task }: { task: InternshipTaskIte
     <div className="mt-4 rounded-lg border border-[#dfeaf8] bg-[#f6f9ff] p-3 text-xs text-[#1C1D52]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">
-          Office Life workday {info.day}
+          Workday {info.day} in My Office
           {info.title ? `: ${info.title}` : ""}
         </p>
         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone}`}>
@@ -49,13 +49,13 @@ export default function OfficeLifeTaskStatus({ task }: { task: InternshipTaskIte
                 ? `This workday opens when you finish Week ${info.day - 1} on this page.`
                 : upcoming
                 ? `This workday hasn't opened yet. You can start it from ${info.opensLabel} (WAT).`
-                : "Finish every step of this workday in Office Life. Your task is then submitted and accepted for you: there's nothing to type here."}
+                : "Finish every step of this workday in My Office. Your task is then submitted and accepted for you: there's nothing to type here."}
       </p>
       <a
-        href={`/internship/dashboard/office-life?day=${info.day}`}
+        href={`/internship/dashboard/office?day=${info.day}`}
         className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#1C1D52] px-4 py-2.5 text-xs font-bold text-white"
       >
-        {done ? "View the workday in Office Life" : "Open the workday in Office Life"}
+        {done ? "View the workday in My Office" : "Open the workday in My Office"}
         <ArrowRight className="h-3.5 w-3.5" />
       </a>
     </div>

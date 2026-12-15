@@ -18,6 +18,8 @@ const PUBLIC_PAGES = new Set([
   "/terms-of-service",
   // Public certificate check for employers.
   "/verify",
+  // Company Simulation catalogue (404 unless the feature is on).
+  "/companies",
 ]);
 
 function listPageRoutes(dir: string, route = ""): string[] {

@@ -25,7 +25,7 @@ test("authorized home routes follow the documented role priority", () => {
   assert.equal(getAuthorizedHomeRouteForRoles([RoleName.STUDENT]), "/student");
   assert.equal(
     getAuthorizedHomeRouteForRoles([RoleName.INTERN]),
-    "/internship/dashboard",
+    "/internship/dashboard/office",
   );
   assert.equal(getAuthorizedHomeRouteForRoles([RoleName.MENTOR]), "/mentor");
   assert.equal(
@@ -49,5 +49,5 @@ test("authorized home routes follow the documented role priority", () => {
 
 test("new student applicants start at onboarding before they reach the internship dashboard", () => {
   assert.equal(getInitialStudentRoute(false), "/internship/onboarding");
-  assert.equal(getInitialStudentRoute(true), "/internship/dashboard");
+  assert.equal(getInitialStudentRoute(true), "/internship/dashboard/office");
 });

@@ -8,6 +8,7 @@ import MeetApp from "./MeetApp";
 import ReportsApp from "./ReportsApp";
 import type { Act, DayData, StepView } from "./shared";
 import { checkForAchievements } from "@/lib/achievement-events";
+import { companyLogoForDomain } from "@/lib/simulation/logos";
 
 // A Office Life workday: clock in, then work through the day's steps in
 // order using Mail, Meet and Reports, as at a real job.
@@ -25,6 +26,7 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const current = day.steps.find((step) => step.available);
+  const logo = companyLogoForDomain(day.company.domain);
   const doneCount = day.steps.filter((step) => step.done).length;
 
   useEffect(() => {
@@ -66,7 +68,14 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
         <button type="button" onClick={onBack} aria-label="All workdays" className="rounded-full p-2 text-[#5F6368] hover:bg-[#F1F3F4]">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B57D0] text-[14px] font-black text-white">B</span>
+        {logo ? (
+          <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
+            <img src={logo} alt={`${day.company.name} logo`} className="h-full w-full object-contain" />
+          </span>
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B57D0] text-[14px] font-black text-white">{day.company.name.charAt(0).toUpperCase() || "B"}</span>
+        )}
         <div className="min-w-0 leading-tight">
           <p className="truncate text-[14px] font-medium text-[#202124]">{day.company.name}</p>
           <p className="truncate text-[12px] text-[#5F6368]">

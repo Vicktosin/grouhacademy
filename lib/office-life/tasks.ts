@@ -18,7 +18,7 @@ import type { DayState } from "@/lib/office-life/server";
 
 /** Shown on the submission, and in its history, so everyone sees why it passed. */
 export function officeLifeAcceptedFeedback(day: number) {
-  return `Accepted automatically: you completed Office Life workday ${day}. This task is about taking part, so the Office Life score doesn't count toward its grade.`;
+  return `Accepted automatically: you completed workday ${day} in My Office. This task is about taking part, so the workday's score doesn't count toward its grade.`;
 }
 
 /** A workday decision nobody has changed yet: mentors may change it too (lib/submission-history). */
@@ -58,9 +58,9 @@ export function officeLifeSubmissionText(input: {
     return [`${head}: ${feedback.score}/100`, ...notes.map((note) => `   ${note}`)].join("\n");
   });
   const header = [
-    `Office Life workday ${input.day}${input.title ? `: ${input.title}` : ""}`,
+    `Workday ${input.day} in My Office${input.title ? `: ${input.title}` : ""}`,
     `Finished: ${formatWat(input.completedAt)} (WAT)`,
-    `Office Life score for the day: ${input.score === null ? "not scored" : `${input.score}/100`} (for information only; it doesn't count toward this task)`,
+    `Workday score: ${input.score === null ? "not scored" : `${input.score}/100`} (for information only; it doesn't count toward this task)`,
     "",
     "Steps:",
   ].join("\n");
@@ -214,7 +214,7 @@ export async function submitOfficeLifeTasks(
           data: {
             userId: row.userId,
             title: "Task submitted and accepted",
-            message: `“${titles.get(task.id)}” was submitted and accepted because you completed Office Life workday ${row.day}.`,
+            message: `“${titles.get(task.id)}” was submitted and accepted because you completed workday ${row.day} in My Office.`,
             type: NotificationType.SUCCESS,
             audience: LearnerAudience.INTERNSHIP,
           },

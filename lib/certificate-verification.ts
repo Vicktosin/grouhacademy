@@ -1,5 +1,5 @@
 import { getPrisma } from "@/lib/prisma";
-import { internshipAchievement } from "@/lib/internship-certificates";
+import { internshipAchievement, simulatedCompanyName } from "@/lib/internship-certificates";
 import { REAL_USER } from "@/lib/real-user";
 
 // Public certificate lookup. Returns only what an employer needs to confirm a
@@ -15,6 +15,8 @@ export type VerifiedCertificate = {
   verificationId: string;
   issuedAt: string;
   revokedAt: string | null;
+  /** Company Simulation: the company the internship level was modelled on. */
+  simulatedCompany?: string | null;
 };
 
 export type VerificationResult =
@@ -113,6 +115,7 @@ export async function verifyCertificate(
           select: {
             cohort: { select: { startDate: true, endDate: true } },
             level: { select: { name: true, rank: true } },
+            simulation: { select: { status: true, company: { select: { name: true } } } },
           },
         },
       },
@@ -150,6 +153,7 @@ export async function verifyCertificate(
         revokedAt: certificate.revokedAt
           ? formatDate(certificate.revokedAt)
           : null,
+        simulatedCompany: simulatedCompanyName(certificate.application?.simulation),
       };
     }),
   ];

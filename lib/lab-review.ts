@@ -49,6 +49,8 @@ export async function reviewLabCode(input: {
   brief: string;
   files: LabFiles;
   checkResults: LabCheckResult[];
+  /** Company Simulation: the company's bar, when the intern has a simulated job. */
+  companyContext?: string | null;
 }): Promise<LabReview> {
   const code = Object.entries(input.files)
     .map(([name, contents]) => `--- ${name} ---\n${contents}`)
@@ -62,7 +64,11 @@ export async function reviewLabCode(input: {
   const output = await generateObject({
     task: "lab review",
     schema: LabReviewSchema,
-    system: input.backend ? BACKEND_PROMPT : FRONT_END_PROMPT,
+    system: input.companyContext
+      ? `${input.backend ? BACKEND_PROMPT : FRONT_END_PROMPT}\n\n${input.companyContext}`
+      : input.backend
+        ? BACKEND_PROMPT
+        : FRONT_END_PROMPT,
     prompt: `Track: ${input.track}
 Level: ${input.level}
 Exercise (${input.kindLabel}): ${input.title}

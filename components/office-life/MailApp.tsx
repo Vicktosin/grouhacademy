@@ -323,7 +323,7 @@ export default function MailApp({ day, act, onSent }: { day: DayData; act: Act; 
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {sending ? "Sending…" : "Send"}
             </button>
-            <span className="text-[12px] text-[#5F6368]">Emails stay inside Office Life.</span>
+            <span className="text-[12px] text-[#5F6368]">Emails stay inside your office.</span>
           </div>
         </div>
       )}

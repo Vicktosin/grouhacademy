@@ -31,6 +31,8 @@ export async function getInternTasksWithOfficeLife(userId: string, context: Inte
     const workday = days.get(task.officeLifeDay);
     return {
       ...task,
+      // Office Life is part of My Office now: name the task after its workday.
+      title: /office life/i.test(task.title) ? `Workday ${task.officeLifeDay} in My Office${workday?.title ? `: ${workday.title}` : ""}` : task.title,
       officeLife,
       // Nothing to type: the workday is the submission.
       canSubmit: false,

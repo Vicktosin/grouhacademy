@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import {
+import { Building2,
   Award,
   Trophy,
   Megaphone,
@@ -88,6 +88,7 @@ const internshipItems = [
   { label: "Submissions", href: "/admin/internship/submissions", icon: FileCheck2 },
   { label: "Practice Lab", href: "/admin/internship/lab", icon: FlaskConical },
   { label: "Office Life", href: "/admin/internship/office-life", icon: Briefcase },
+  { label: "Company Simulation", href: "/admin/internship/simulation", icon: Building2 },
   { label: "Achievements", href: "/admin/internship/achievements", icon: Trophy },
   { label: "Referrals", href: "/admin/internship/referrals", icon: Megaphone },
   { label: "Affiliates", href: "/admin/internship/affiliates", icon: HandCoins },

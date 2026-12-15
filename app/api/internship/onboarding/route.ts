@@ -7,6 +7,8 @@ import {
   getOpenLevels,
 } from "@/lib/internship-levels";
 import { onboardingLearningOptions, saveOnboardingLearningMode } from "@/lib/learning-mode";
+import { simulationEnabledFor } from "@/lib/simulation/flag";
+import { chooseCompany } from "@/lib/simulation/server";
 
 export async function GET() {
   const userId = await getCurrentUserId();
@@ -169,6 +171,18 @@ export async function POST(request: Request) {
       );
       if (!saved.ok)
         return NextResponse.json({ error: saved.error }, { status: 400 });
+    }
+
+    // Company Simulation: the company they'll train for (feature flag on).
+    const companySlug = typeof body?.companySlug === "string" ? body.companySlug.slice(0, 80) : "";
+    if (companySlug && (await simulationEnabledFor(userId))) {
+      const chosen = await chooseCompany(userId, result.applicationId, companySlug, {
+        noticeAccepted: body?.noticeAccepted === true,
+        source: "onboarding",
+      });
+      // 409: already applied with a company for this level; it stays.
+      if ("error" in chosen && chosen.status !== 409)
+        return NextResponse.json({ error: chosen.error }, { status: chosen.status });
     }
 
     return NextResponse.json({ applicationId: result.applicationId });

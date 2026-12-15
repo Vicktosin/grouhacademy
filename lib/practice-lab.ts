@@ -1483,7 +1483,10 @@ export async function reviewAttempt(attemptId: string) {
   // being written gets its own review instead of this older one.
   const sameSubmission = { id: attempt.id, submittedAt: attempt.submittedAt };
   try {
+    // Company Simulation: review against the company's bar (null: as before).
+    const companyContext = await import("@/lib/simulation/server").then((module) => module.companyReviewContext(attempt.userId));
     const review = await reviewLabCode({
+      companyContext,
       backend,
       track: attempt.scenario.program.name,
       level: attempt.scenario.level.name,

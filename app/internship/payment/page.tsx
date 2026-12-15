@@ -103,6 +103,20 @@ export default function InternshipPaymentPage() {
         >
           Return to onboarding
         </Link>
+        {/* Local testing only (never in production builds): a /dev/auth
+            "new intern" can skip the fee when Paystack isn't set up. */}
+        {process.env.NODE_ENV === "development" &&
+          error.includes("Paystack is not configured") && (
+            <form action="/api/dev/auth" method="POST" className="mt-3">
+              <input type="hidden" name="action" value="pay" />
+              <button
+                type="submit"
+                className="inline-flex rounded-lg border border-[#5FBB46] px-5 py-3 text-xs font-bold text-[#1C1D52]"
+              >
+                Testing: skip payment (₦0)
+              </button>
+            </form>
+          )}
       </div>
     );
   if (result.acceptanceFeePaid)
@@ -116,10 +130,10 @@ export default function InternshipPaymentPage() {
           Your internship access is ready.
         </p>
         <Link
-          href="/internship/dashboard"
+          href="/internship/dashboard/office"
           className="mt-6 inline-flex rounded-lg bg-[#5FBB46] px-5 py-3 text-xs font-bold text-[#14204f]"
         >
-          Go to dashboard
+          Go to my office
         </Link>
       </div>
     );

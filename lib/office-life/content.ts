@@ -103,13 +103,13 @@ const WEEK_PLANS: Record<string, Array<{ title: string; goal: string }>> = {
   ],
 };
 
-function roleForTrack(track: string, level: string) {
+export function roleForTrack(track: string, level: string) {
   const lower = track.toLowerCase();
   const discipline = lower.includes("social media") ? "Social Media" : lower.includes("virtual") ? "Client Support" : lower.includes("cyber") ? "Security" : lower.includes("marketing") ? "Marketing" : lower.includes("content") ? "Content" : lower.includes("automation") ? "Automation" : lower.includes("design") ? "Product Design" : lower.includes("wordpress") ? "WordPress" : lower.includes("back-end") ? "Backend Engineering" : lower.includes("front-end") ? "Frontend Development" : "Digital Projects";
   return `${LEVELS[level]?.rolePrefix ?? "Associate"} ${discipline} ${level === "Professional" ? "Lead" : "Specialist"}`;
 }
 
-function interviewScript(track: string, level: string, role: string): Workday["steps"][number] {
+export function interviewScript(track: string, level: string, role: string): Workday["steps"][number] {
   const cast = castFor(track, level);
   const noun = cast.project.replace(/^(an?|the) /i, "");
   const focus = {

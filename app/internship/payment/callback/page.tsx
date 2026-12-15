@@ -150,10 +150,10 @@ export default function PaymentCallbackPage() {
       </p>
       {status === "success" ? (
         <Link
-          href={isPremium ? "/internship/premium" : "/internship/dashboard"}
+          href={isPremium ? "/internship/premium" : "/internship/dashboard/office"}
           className="mt-6 inline-flex rounded-lg bg-[#5FBB46] px-5 py-3 text-xs font-bold text-[#14204f]"
         >
-          {isPremium ? "View premium status" : "Go to dashboard"}
+          {isPremium ? "View premium status" : "Go to my office"}
         </Link>
       ) : status === "error" ? (
         <Link

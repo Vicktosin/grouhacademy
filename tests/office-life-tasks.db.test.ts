@@ -183,8 +183,8 @@ test("finishing a linked workday creates exactly one accepted submission per lin
     assert.equal(submission.reviewedById, null);
     // Completion-based: no task score, whatever the Office Life score.
     assert.equal(submission.score, null);
-    assert.match(submission.content ?? "", /Office Life workday 1/);
-    assert.match(submission.content ?? "", new RegExp(`Office Life score for the day: ${finished.score ?? "not scored"}`));
+    assert.match(submission.content ?? "", /Workday 1 in My Office/);
+    assert.match(submission.content ?? "", new RegExp(`Workday score: ${finished.score ?? "not scored"}`));
     assert.ok((submission.content ?? "").length <= 10_000);
     const events = await m.prisma.taskSubmissionEvent.findMany({
       where: { submissionId: submission.id },

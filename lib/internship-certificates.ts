@@ -39,9 +39,15 @@ export const internshipCertificateSelect = {
     select: {
       cohort: { select: { id: true, name: true, startDate: true, endDate: true } },
       level: { select: { name: true, rank: true } },
+      simulation: { select: { status: true, company: { select: { name: true } } } },
     },
   },
 } as const;
+
+/** The company a certificate's level simulated (Company Simulation), once hired. */
+export function simulatedCompanyName(simulation: { status: string; company: { name: string } } | null | undefined) {
+  return simulation && simulation.status !== "CHOSEN" && simulation.status !== "APPLIED" ? simulation.company.name : null;
+}
 
 type InternshipCertificateRecord = {
   id: string;
@@ -58,6 +64,7 @@ type InternshipCertificateRecord = {
   application: {
     cohort: { name: string; startDate: Date; endDate: Date } | null;
     level: { name: string; rank: number };
+    simulation?: { status: string; company: { name: string } } | null;
   } | null;
 };
 
@@ -90,6 +97,7 @@ export function serializeInternshipCertificate(
     issuedAt: certificate.issuedAt.toISOString(),
     revokedAt: certificate.revokedAt?.toISOString() ?? null,
     revokedReason: certificate.revokedReason,
+    simulatedCompany: simulatedCompanyName(certificate.application?.simulation),
   };
 }
 

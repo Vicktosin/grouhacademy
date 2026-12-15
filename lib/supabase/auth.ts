@@ -34,7 +34,7 @@ export function getAuthorizedHomeRouteForRoles(roles: RoleName[]): string {
         case RoleName.MENTOR:
           return "/mentor";
         case RoleName.INTERN:
-          return "/internship/dashboard";
+          return "/internship/dashboard/office";
         case RoleName.STUDENT:
         default:
           return "/student";
@@ -49,7 +49,7 @@ export function getInitialStudentRoute(
   hasInternshipApplication: boolean,
 ): string {
   return hasInternshipApplication
-    ? "/internship/dashboard"
+    ? "/internship/dashboard/office"
     : "/internship/onboarding";
 }
 
@@ -64,7 +64,7 @@ export async function getAuthorizedHomeRouteForUserId(
 ): Promise<string> {
   const { roles } = await getUserRBAC(userId);
   const baseRoute = getAuthorizedHomeRouteForRoles(roles);
-  if (baseRoute !== "/student" && baseRoute !== "/internship/dashboard")
+  if (baseRoute !== "/student" && baseRoute !== "/internship/dashboard/office")
     return baseRoute;
 
   const toCourses =

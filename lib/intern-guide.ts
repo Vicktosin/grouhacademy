@@ -4,6 +4,7 @@
 // always agree. Plain words; never call learning material "courses".
 
 export type GuideSection =
+  | "office"
   | "dashboard"
   | "tasks"
   | "resources"
@@ -31,16 +32,17 @@ export const WELCOME_SLIDES: Array<{ title: string; body: string[] }> = [
     body: [
       "This is not a class. It's a hands-on internship: you'll work like a junior member of a real team.",
       "Throughout your cohort you get real tasks with deadlines. You do the work, submit it here, and a mentor reviews it.",
-      "Your first task is a group task, so you learn to work as a team. Start by meeting your group in Group Discussion.",
+      "Everything starts in My Office, at the company you work for. Your first job there is your interview.",
+      "Sabi, your guide, sits at the top of every page and tells you the one thing to do next.",
     ],
   },
   {
     title: "How it works",
     body: [
-      "1. Learn what you need from Resources (guides, videos and notes for your track).",
-      "2. Do your tasks and submit them before the deadline. Some you do alone, some with your group: for group tasks, your group leader submits once and ticks everyone who took part.",
-      "3. Mentors review your work and grade it. If it needs changes, fix it and submit again.",
-      "4. Practise skills any time in the Practice Lab.",
+      "1. Start every day in My Office: your mail, meetings with your manager and the client, and your reports.",
+      "2. Your manager gives you tasks in meetings. Read the full brief in Tasks and learn what you need in Resources.",
+      "3. Do the work at your desk in the Practice Lab and submit it. Some tasks are with your group: your group leader submits once and ticks everyone who took part.",
+      "4. Your manager, the client and mentors review your work. If it needs changes, fix it and submit again.",
     ],
   },
   {
@@ -48,12 +50,23 @@ export const WELCOME_SLIDES: Array<{ title: string; body: string[] }> = [
     body: [
       "Pass enough of your tasks by the end of your cohort and you earn your certificate.",
       "Then you can move up to the next level (Entry → Intermediate → Senior).",
-      "Tip: check your dashboard every day. It shows what's due next.",
+      "Tip: start in My Office every day. Sabi shows you what's next.",
     ],
   },
 ];
 
 export const GUIDE: Record<GuideSection, GuideEntry> = {
+  office: {
+    label: "My Office",
+    href: "/internship/dashboard/office",
+    summary: "Where your internship happens: your company, your manager and team, your workdays, mail and meetings. Start here every day.",
+    steps: [
+      "Your first job is your interview with the company. Clock in and join it from Today in the office.",
+      "Each workday has mail to read, meetings to join and reports to write, in order.",
+      "Your manager gives you tasks in meetings: the full brief is on your Tasks page.",
+      "Who's who shows your manager, your team and the client. How you're doing shows what your manager thinks.",
+    ],
+  },
   dashboard: {
     label: "Dashboard",
     href: "/internship/dashboard",
@@ -161,6 +174,7 @@ export const GUIDE: Record<GuideSection, GuideEntry> = {
 
 /** The order of the guided tour. */
 export const TOUR_ORDER: GuideSection[] = [
+  "office",
   "dashboard",
   "tasks",
   "resources",
@@ -181,7 +195,7 @@ export const FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: "What should I do first?",
-    a: "Say hello to your group in Group Discussion: your first task is a group task. Then open the task under Task, read the brief and deadline together, agree who does what, and use Resources to learn what you need.",
+    a: "Go to My Office and take your interview with your company. After that, Sabi (at the top of every page) tells you the next thing to do: meetings with your manager, your tasks, the Resources to watch and the work at your desk in the Practice Lab.",
   },
   {
     q: "How do I submit a task?",
@@ -208,7 +222,8 @@ export const FAQ: Array<{ q: string; a: string }> = [
 /** Pages whose visit ticks a getting-started step. */
 export const STARTER_STEPS: Array<{ key: string; label: string; href: string; section?: GuideSection }> = [
   { key: "welcome", label: "Learn how the internship works", href: "/internship/dashboard/help" },
-  { key: "discussion", label: "Meet your group: your first task is a group task", href: "/internship/dashboard/discussion", section: "discussion" },
+  { key: "office", label: "Go to My Office and take your interview", href: "/internship/dashboard/office", section: "office" },
+  { key: "discussion", label: "Say hello to your group in Group Discussion", href: "/internship/dashboard/discussion", section: "discussion" },
   { key: "tasks", label: "Open your tasks and read the current one", href: "/internship/dashboard/tasks", section: "tasks" },
   { key: "resources", label: "Look through your Resources", href: "/internship/dashboard/resources", section: "resources" },
   { key: "lab", label: "Try an exercise in the Practice Lab", href: "/internship/dashboard/lab", section: "lab" },

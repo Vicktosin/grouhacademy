@@ -1,11 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { gradeStep, type Feedback, type Submission } from "@/lib/office-life/grade";
-import { castFromOfficeLifeContent, defaultOfficeLifeContent, parseOfficeLifeContent, personalizeOfficeLifeContent, type OfficeLifeContent } from "@/lib/office-life/content";
+import { castFromOfficeLifeContent, defaultOfficeLifeContent, interviewScript, parseOfficeLifeContent, personalizeOfficeLifeContent, roleForTrack, type OfficeLifeContent } from "@/lib/office-life/content";
 import { scheduleToDate } from "@/lib/task-schedule";
 import { awardOfficeLifeAchievement, awardOfficeLifeClockIn, awardOfficeLifeStep } from "@/lib/achievements";
 import { openWeekFor } from "@/lib/task-generation";
 import { submitOfficeLifeTasks } from "@/lib/office-life/tasks";
+import { rethemeOfficeLife } from "@/lib/simulation/office-life";
+import { simulationEnabledFor } from "@/lib/simulation/flag";
 import {
   castFor,
   workdaysFor,
@@ -48,6 +50,7 @@ async function internContext(userId: string) {
   const you = user?.profile?.firstName?.trim() || user?.name?.trim().split(/\s+/)[0] || "there";
   return {
     userId,
+    applicationId: application.id,
     programId: application.programId,
     levelId: application.levelId,
     level: application.level,
@@ -84,11 +87,72 @@ const parseState = (value: unknown): DayState => {
   return { clockedInAt: state.clockedInAt, steps: state.steps ?? {}, workday: state.workday, cast: state.cast };
 };
 
-async function contentFor(programId: string, levelId: string, track: string, levelName: string, intern: string): Promise<OfficeLifeContent> {
+async function contentFor(programId: string, levelId: string, track: string, levelName: string, intern: string, applicationId?: string): Promise<OfficeLifeContent> {
   const saved = await getPrisma().officeLifeContent.findUnique({ where: { programId_levelId: { programId, levelId } }, select: { content: true } });
   const content = parseOfficeLifeContent(saved?.content) ?? defaultOfficeLifeContent(track, levelName);
-  return personalizeOfficeLifeContent(content, intern);
+  return personalizeOfficeLifeContent(await atSimulationCompany(content, applicationId, track, levelName), intern);
 }
+
+/**
+ * Company Simulation: once a learner chooses a company, their workdays are
+ * at that company. Until they're hired, workday 1 starts with the company's
+ * interview (the scripted Office Life interview); passing it hires them
+ * (lib/simulation/server hireFromOfficeInterview). Days already clocked
+ * into keep their snapshot.
+ */
+async function atSimulationCompany(content: OfficeLifeContent, applicationId: string | undefined, track: string, levelName: string) {
+  if (!applicationId) return content;
+  try {
+    const simulation = await getPrisma().userSimulation.findUnique({
+      where: { applicationId },
+      select: { userId: true, status: true, company: { select: { slug: true, name: true, tagline: true } } },
+    });
+    if (!simulation) return content;
+    if (!(await simulationEnabledFor(simulation.userId))) return content;
+    const hiring = simulation.status === "CHOSEN" || simulation.status === "APPLIED";
+    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company);
+  } catch (error) {
+    console.error("Office Life: company simulation unavailable", error);
+    return content;
+  }
+}
+
+/**
+ * Workday 1 opens with the interview: the invitation, then the interview
+ * with the manager and a senior colleague. Levels whose first workday has an
+ * interview already (Beginner: apply, interview, offer) keep their own.
+ */
+export function withInterviewFirst(content: OfficeLifeContent, track: string, levelName: string): OfficeLifeContent {
+  const first = content.workdays.find((workday) => workday.day === 1);
+  if (!first || first.steps.some(isInterviewStep)) return content;
+  const role = roleForTrack(track, levelName);
+  const script = interviewScript(track, levelName, role);
+  if (script.kind !== "meeting") return content;
+  const interview: Step = {
+    ...script,
+    id: "w1-company-interview",
+    participants: ["manager", "supporter"],
+    // The company's own people interview you (the client comes later).
+    lines: script.lines.map((line) => ("speaker" in line && line.speaker === "client" ? { ...line, speaker: "supporter" as const } : line)),
+  };
+  const manager = content.cast.manager.name;
+  const invitation: Step = {
+    id: "w1-company-invitation",
+    kind: "inbox",
+    title: "Read your interview invitation",
+    from: "manager",
+    subject: `Interview invitation: ${role}`,
+    body: `Hi {{intern}},\n\nThank you for your interest in the ${role} role at ${content.company.name}. I'd like to invite you to an interview with me and ${content.cast.supporter.name} from the ${content.department} team.\n\nWe'll ask about how you work, how you learn and how you collaborate. Answer in your own words, with examples where you can. There are no trick questions.\n\nJoin the interview in your office when you're ready.\n\n${manager}`,
+  };
+  return {
+    ...content,
+    workdays: content.workdays.map((workday) =>
+      workday.day === 1 ? { ...workday, title: `Interview day at ${content.company.name}`, summary: `Your interview first, then your first day's work.`, steps: [invitation, interview, ...workday.steps] } : workday,
+    ),
+  };
+}
+
+export const isInterviewStep = (step: Step) => step.kind === "meeting" && step.meetingType === "interview";
 
 /** The cast, for the apps: names, roles, addresses and voices. */
 function people(cast: Cast) {
@@ -105,7 +169,7 @@ function people(cast: Cast) {
 export async function officeLifeOverview(userId: string, preview: boolean) {
   const context = await internContext(userId);
   if (!context) return { enrolled: false as const };
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you);
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
   const rows = await getPrisma().officeLifeDay.findMany({
     where: { userId, programId: context.programId, levelId: context.levelId },
     select: { day: true, score: true, completedAt: true, state: true },
@@ -170,8 +234,8 @@ function view(workday: Workday, state: DayState) {
 /** One workday, with every step's content, progress and feedback. */
 export async function officeLifeDay(userId: string, day: number, preview: boolean) {
   const context = await internContext(userId);
-  if (!context) return { error: "Office Life opens once you're admitted to a track.", status: 403 } as const;
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you);
+  if (!context) return { error: "Your office opens once you're admitted to a track.", status: 403 } as const;
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
   const row = await getPrisma().officeLifeDay.findUnique({
     where: { userId_programId_levelId_day: { userId, programId: context.programId, levelId: context.levelId, day } },
     select: { state: true, score: true, completedAt: true },
@@ -191,7 +255,7 @@ export async function officeLifeDay(userId: string, day: number, preview: boolea
         ? `This workday opens on ${window.opensAt.toUTCString()}.`
         : context.openWeek
           ? `This workday opens when you finish Week ${day - 1} on your Tasks page.`
-          : "Office Life opens once you're placed in a cohort.",
+          : "Your office opens once you're placed in a cohort.",
       status: 403,
     } as const;
   const cast = state.cast ?? (state.clockedInAt ? castFor(context.track) : castFromOfficeLifeContent(content));
@@ -231,8 +295,8 @@ const asPeople = (value: unknown) =>
  */
 export async function officeLifeAct(userId: string, day: number, preview: boolean, input: OfficeLifeAction) {
   const context = await internContext(userId);
-  if (!context) return { error: "Office Life opens once you're admitted to a track.", status: 403 } as const;
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you);
+  if (!context) return { error: "Your office opens once you're admitted to a track.", status: 403 } as const;
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
 
   const prisma = getPrisma();
   const key = { userId_programId_levelId_day: { userId, programId: context.programId, levelId: context.levelId, day } };
@@ -252,6 +316,8 @@ export async function officeLifeAct(userId: string, day: number, preview: boolea
   // What to celebrate once it's saved: a first clock-in or a graded step.
   let clockedIn = false;
   let doneStep: { id: string; kind: string; title: string; score: number | null } | null = null;
+  // The company interview, just done: its score decides the hire.
+  let interviewScore: number | null = null;
 
   if (input.action === "clock-in") {
     if (!state.clockedInAt) {
@@ -272,6 +338,7 @@ export async function officeLifeAct(userId: string, day: number, preview: boolea
     state.steps[step.id] = { at: now, ...result };
     if (step.kind !== "inbox")
       doneStep = { id: step.id, kind: step.kind, title: step.title, score: state.steps[step.id]?.feedback?.score ?? null };
+    if (isInterviewStep(step)) interviewScore = state.steps[step.id]?.feedback?.score ?? 0;
   }
 
   const graded = workday.steps.filter((step) => step.kind !== "inbox");
@@ -317,6 +384,15 @@ export async function officeLifeAct(userId: string, day: number, preview: boolea
       });
     if (finished) await awardOfficeLifeAchievement(tx, { ...event, score });
   });
+  // Company Simulation: the interview hires them at their company (no-op
+  // without a chosen company, or when already hired). Imported here, not at
+  // the top, because the simulation reads tasks that read Office Life.
+  if (interviewScore !== null) {
+    const { hireFromOfficeInterview } = await import("@/lib/simulation/server");
+    await hireFromOfficeInterview(userId, context.applicationId, interviewScore).catch((error) =>
+      console.error("[office-life] Hiring after the interview failed.", error instanceof Error ? error.message : error),
+    );
+  }
   // Finishing the workday submits (and passes) the tasks linked to it.
   if (finished)
     await submitOfficeLifeTasks({ userId, programId: context.programId, levelId: context.levelId, day }).catch((error) =>
@@ -372,3 +448,91 @@ async function doStep(
 }
 
 export { WORKDAYS };
+
+/**
+ * Where the intern is in Office Life, for the guide (lib/guide) and My
+ * Office: the workday and step to do next, the next workday still to open,
+ * the office's people, and what the manager and client said about their work.
+ */
+export async function officeLifeProgress(userId: string, preview: boolean) {
+  const context = await internContext(userId);
+  if (!context) return null;
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
+  const rows = await getPrisma().officeLifeDay.findMany({
+    where: { userId, programId: context.programId, levelId: context.levelId },
+    select: { day: true, score: true, completedAt: true, state: true },
+  });
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+  const days = content.workdays.map((defaultWorkday) => {
+    const row = byDay.get(defaultWorkday.day);
+    const state = parseState(row?.state);
+    const workday = { ...defaultWorkday, ...(state.workday ?? {}) };
+    const { window, open } = availability(context, workday, preview);
+    const next = workday.steps.find((step) => !state.steps[step.id]) ?? null;
+    return { workday, state, open, window, next, score: row?.score ?? null, completedAt: row?.completedAt ?? null };
+  });
+  const current = days.find((day) => day.open && !day.completedAt) ?? null;
+  const upcoming = days.find((day) => !day.open && !day.completedAt) ?? null;
+  const cast = current?.state.cast ?? castFromOfficeLifeContent(content);
+  const nameOf = (id: PersonId) => cast[id]?.name ?? id;
+  const feedback = days
+    .flatMap(({ workday, state }) =>
+      workday.steps.flatMap((step) => {
+        const result = state.steps[step.id];
+        if (!result?.feedback) return [];
+        return [{ day: workday.day, step: step.title, kind: step.kind, from: result.feedback.from, fromName: nameOf(result.feedback.from), score: result.feedback.score, reply: result.feedback.reply, strengths: result.feedback.strengths, improvements: result.feedback.improvements, at: result.at }];
+      }),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const step = current?.next;
+  return {
+    you: context.you,
+    track: context.track,
+    level: context.level.name,
+    selfPaced: context.selfPaced,
+    hasCohort: Boolean(context.cohort),
+    cohortStart: context.cohort?.startDate.toISOString() ?? null,
+    company: content.company,
+    department: content.department,
+    clientCompany: content.clientCompany,
+    project: content.project,
+    labTool: content.labTool,
+    people: people(cast),
+    current: current && step
+      ? {
+          day: current.workday.day,
+          title: current.workday.title,
+          clockedIn: Boolean(current.state.clockedInAt),
+          dueAt: current.window?.dueAt.toISOString() ?? null,
+          stepsDone: current.workday.steps.filter((item) => current.state.steps[item.id]).length,
+          stepsTotal: current.workday.steps.length,
+          /** The company interview is in this workday and still to do. */
+          interviewPending: current.workday.steps.some((item) => isInterviewStep(item) && !current.state.steps[item.id]),
+          step: {
+            id: step.id,
+            kind: step.kind,
+            title: step.title,
+            interview: isInterviewStep(step),
+            with: step.kind === "meeting" ? step.participants.map(nameOf) : step.kind === "inbox" ? [nameOf(step.from)] : step.kind === "email" ? step.to.map(nameOf) : [],
+            labScenarioId: step.kind === "work" ? (step.labScenarioId ?? null) : null,
+          },
+        }
+      : null,
+    upcoming: upcoming ? { day: upcoming.workday.day, title: upcoming.workday.title, opensAt: upcoming.window?.opensAt.toISOString() ?? null } : null,
+    days: days.map(({ workday, open, window, score, completedAt, state }) => ({
+      day: workday.day,
+      title: workday.title,
+      open,
+      opensAt: window?.opensAt.toISOString() ?? null,
+      dueAt: window?.dueAt.toISOString() ?? null,
+      score,
+      completed: Boolean(completedAt),
+      meetings: workday.steps.filter((item) => item.kind === "meeting").map((item) => ({ title: item.title, done: Boolean(state.steps[item.id]) })),
+    })),
+    interviewDone: days.some(({ workday, state }) => workday.steps.some((item) => isInterviewStep(item) && state.steps[item.id])),
+    allDone: days.length > 0 && days.every((day) => day.completedAt),
+    feedback,
+  };
+}
+
+export type OfficeLifeProgress = NonNullable<Awaited<ReturnType<typeof officeLifeProgress>>>;

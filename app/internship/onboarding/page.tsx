@@ -14,10 +14,11 @@ import {
   Users,
 } from "lucide-react";
 import FlowExitBar from "@/components/FlowExitBar";
+import CompanyPicker, { type PickerCompany } from "@/components/simulation/CompanyPicker";
 import type { ChoiceOptions } from "@/lib/learning-mode-rules";
 
 // Onboarding in four short steps (track → how you'll learn → about you →
-// review). Each step is in the URL (?step=) so the phone's back
+// review), or five with the Company Simulation on (track → company → ...). Each step is in the URL (?step=) so the phone's back
 // button and the Back link move between steps instead of leaving. Mobile
 // first: most applicants are on phones.
 
@@ -47,10 +48,11 @@ type Question = {
   required: boolean;
 };
 
-const STEPS = ["track", "learning", "about", "review"] as const;
-type Step = (typeof STEPS)[number];
+const ALL_STEPS = ["track", "company", "learning", "about", "review"] as const;
+type Step = (typeof ALL_STEPS)[number];
 const STEP_TITLES: Record<Step, string> = {
   track: "Choose your track",
+  company: "Choose your company",
   learning: "How do you want to learn?",
   about: "About you",
   review: "Check and start",
@@ -122,7 +124,11 @@ type Draft = {
   levelId: string;
   answers: Record<string, string>;
   learningMode: LearningMode | "";
+  companySlug?: string;
+  noticeAccepted?: boolean;
 };
+
+type SimulationChoice = { enabled: boolean; loaded: boolean; programId: string; companies: PickerCompany[]; locked: boolean };
 
 function OnboardingFlow() {
   const router = useRouter();
@@ -134,6 +140,9 @@ function OnboardingFlow() {
   const [levelId, setLevelId] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [learningMode, setLearningMode] = useState<LearningMode | "">("");
+  const [companySlug, setCompanySlug] = useState("");
+  const [noticeAccepted, setNoticeAccepted] = useState(false);
+  const [simulation, setSimulation] = useState<SimulationChoice>({ enabled: false, loaded: false, programId: "", companies: [], locked: false });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -153,6 +162,8 @@ function OnboardingFlow() {
         setLevelId(draft?.levelId || data.existingLevelId || "");
         setAnswers({ ...(data.existingAnswers ?? {}), ...(draft?.answers ?? {}) });
         setLearningMode(draft?.learningMode || data.existingLearningMode || "");
+        setCompanySlug(draft?.companySlug || "");
+        setNoticeAccepted(Boolean(draft?.noticeAccepted));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -160,12 +171,31 @@ function OnboardingFlow() {
   useEffect(() => {
     if (loading) return;
     try {
-      const draft: Draft = { programId, levelId, answers, learningMode };
+      const draft: Draft = { programId, levelId, answers, learningMode, companySlug, noticeAccepted };
       window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
       // Private browsing: the draft just isn't kept.
     }
-  }, [loading, programId, levelId, answers, learningMode]);
+  }, [loading, programId, levelId, answers, learningMode, companySlug, noticeAccepted]);
+
+  // Company Simulation: the companies for the chosen track (nothing while
+  // the feature is off, and then the company step doesn't appear).
+  useEffect(() => {
+    if (loading) return;
+    let cancelled = false;
+    const query = new URLSearchParams({ programId, levelId, ...(requestedStep === "company" ? { step: "1" } : {}) });
+    fetch(`/api/internship/simulation/companies?${query}`)
+      .then((r) => (r.ok ? r.json() : { enabled: false, companies: [] }))
+      .catch(() => ({ enabled: false, companies: [] }))
+      .then((data) => {
+        if (cancelled) return;
+        setSimulation({ enabled: Boolean(data.enabled), loaded: true, programId, companies: data.companies ?? [], locked: Boolean(data.locked) });
+        if (data.chosenSlug) setCompanySlug((current) => (data.locked || !current ? data.chosenSlug : current));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, programId, levelId, requestedStep]);
 
   const orderedPrograms = [...programs].sort(
     (first, second) => trackOrderIndex(first.name) - trackOrderIndex(second.name),
@@ -196,8 +226,11 @@ function OnboardingFlow() {
     return null;
   }
 
+  const STEPS: readonly Step[] = simulation.enabled ? ALL_STEPS : ALL_STEPS.filter((item) => item !== "company");
+  const chosenCompany = simulation.companies.find((company) => company.slug === companySlug);
   const stepDone: Record<Step, boolean> = {
     track: Boolean(program && level),
+    company: !simulation.enabled || simulation.locked || (Boolean(chosenCompany) && noticeAccepted),
     learning: Boolean(chosenMode) || (!selfPacedOpen && !cohortOpen && Boolean(level)),
     about: questions.every((question) => !answerProblem(question)),
     review: false,
@@ -245,6 +278,7 @@ function OnboardingFlow() {
           levelId: level?.id,
           answers,
           learningMode: chosenMode || null,
+          ...(simulation.enabled && chosenCompany ? { companySlug: chosenCompany.slug, noticeAccepted } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -260,7 +294,7 @@ function OnboardingFlow() {
     }
   }
 
-  if (loading) {
+  if (loading || !simulation.loaded) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-[#5FBB46]" />
@@ -286,7 +320,7 @@ function OnboardingFlow() {
           </span>
           <span className="text-[#2f7d52]">{STEP_TITLES[step]}</span>
         </div>
-        <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true">
+        <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }} aria-hidden="true">
           {STEPS.map((item, index) => (
             <span
               key={item}
@@ -380,6 +414,27 @@ function OnboardingFlow() {
             <p className="mt-4 text-xs leading-5 text-slate-500">
               The assessment is optional. You can go straight to payment after completing your details.
             </p>
+          </section>
+        )}
+
+        {step === "company" && (
+          <section className="mt-6">
+            <h1 className="text-2xl font-bold leading-tight text-[#1C1D52]">Which company do you want to train for?</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Your internship becomes a simulated job there: you apply, interview, get hired, and every task is real work modelled on how they work.
+            </p>
+            <CompanyPicker
+              companies={simulation.companies}
+              selected={companySlug}
+              onSelect={(slug) => setCompanySlug(slug)}
+              noticeAccepted={noticeAccepted}
+              onNoticeAccepted={setNoticeAccepted}
+              locked={simulation.locked}
+              showErrors={showErrors}
+            />
+            {showErrors && !chosenCompany && !simulation.locked && (
+              <p role="alert" className="mt-3 text-sm font-semibold text-red-600">Choose a company to continue.</p>
+            )}
           </section>
         )}
 
@@ -534,6 +589,9 @@ function OnboardingFlow() {
                 value={`${program.name}${levels.length > 1 ? ` · ${level.name}` : ""}`}
                 onChange={() => goTo("track")}
               />
+              {simulation.enabled && chosenCompany && (
+                <ReviewRow label="Company you'll train for" value={chosenCompany.role.title} onChange={() => goTo("company")} />
+              )}
               <ReviewRow
                 label="How you'll learn"
                 value={

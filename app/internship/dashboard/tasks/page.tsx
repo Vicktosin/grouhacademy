@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import InternshipShell from "@/components/InternshipShell";
 import OfficeLifeTaskStatus from "@/components/office-life/OfficeLifeTaskStatus";
+import TaskBriefBlock from "@/components/simulation/TaskBrief";
 import { bringIntoView } from "@/lib/bring-into-view";
 import { checkForAchievements } from "@/lib/achievement-events";
 import type {
@@ -105,7 +106,7 @@ export default function TasksPage() {
           <h1 className="text-3xl font-bold tracking-tight">My Tasks</h1>
           <p className="mt-2 text-xs text-[#14204f]/75">
             Work from the top down. Each week has a main task, a Practice Lab and
-            an Office Life day.{" "}
+            a workday in My Office.{" "}
             {data?.selfPaced
               ? "You're learning at your own pace: finish a week to open the next."
               : "Group tasks are submitted once by your group leader."}
@@ -383,6 +384,17 @@ function TaskCard({
   const group = task.group;
   const leaderSubmits = task.kind === "GROUP" && group?.isLeader;
 
+  // Opened from a link to this task (the work board, the readiness report).
+  useEffect(() => {
+    if (window.location.hash !== `#task-${task.id}`) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the browser-only URL hash once
+    setContent(task.submission?.content ?? "");
+    setOpen(true);
+    document.getElementById(`task-${task.id}`)?.scrollIntoView({ block: "start" });
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.id]);
+
   function toggleOpen() {
     if (!open) {
       // Start from the previous submission so a resubmission can be edited.
@@ -435,7 +447,7 @@ function TaskCard({
   const resubmit = Boolean(task.submittedAt);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
+    <div id={`task-${task.id}`} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white">
       <button
         type="button"
         onClick={toggleOpen}
@@ -481,6 +493,7 @@ function TaskCard({
 
       {open && (
         <div className="border-t border-slate-100 p-3 sm:p-4">
+          <TaskBriefBlock taskId={task.id} />
           {task.description ? (
             <p className="whitespace-pre-wrap text-xs leading-6 text-slate-600">
               {task.description}

@@ -6,7 +6,7 @@ import Image from "next/image";
 import {
   Award,
   BookOpen,
-  Briefcase,
+  Building2,
   CheckSquare,
   Crown,
   FileText,
@@ -24,9 +24,14 @@ import {
   UserRound,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { CACHE_MS, cachedJson } from "@/lib/client-cache";
+import { CACHE_MS, cachedJson, loadShell, peekShell } from "@/lib/client-cache";
+
+// My Office: where interns land and start everything (Office Life and the
+// Company Simulation in one place). Its badge is unread company mail.
+const officeItem = { label: "My Office", href: "/internship/dashboard/office", icon: Building2 };
 
 const navItems = [
+  officeItem,
   { label: "Dashboard", href: "/internship/dashboard", icon: Grid2X2 },
   { label: "Profile", href: "/internship/dashboard/profile", icon: UserRound },
   {
@@ -50,7 +55,6 @@ const navItems = [
     href: "/internship/dashboard/lab",
     icon: FlaskConical,
   },
-  { label: "Office Life", href: "/internship/dashboard/office-life", icon: Briefcase },
   {
     label: "Interview",
     href: "/internship/dashboard/interview",
@@ -116,6 +120,12 @@ export default function InternshipSidebar({
     loadProfile();
   }, []);
 
+  const [simulation, setSimulation] = useState(() => peekShell()?.simulation ?? null);
+  useEffect(() => {
+    loadShell().then((shell) => setSimulation(shell?.simulation ?? null)).catch(() => {});
+  }, [pathname]);
+  const items = navItems;
+
   const internName = profile.name || "Intern";
   const internAvatar = profile.avatarUrl || "/avatar-placeholder.png";
   const isPremium = profile.tier === "Premium";
@@ -147,7 +157,7 @@ export default function InternshipSidebar({
         className="mt-7 flex-1 overflow-y-auto px-1"
       >
         <ul className="space-y-1">
-          {navItems.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/internship/dashboard"
@@ -166,6 +176,11 @@ export default function InternshipSidebar({
                     strokeWidth={1.75}
                   />
                   <span className="truncate">{item.label}</span>
+                  {item.href === officeItem.href && simulation && simulation.unread > 0 && (
+                    <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#1C1D52]" aria-label={`${simulation.unread} unread`}>
+                      {simulation.unread}
+                    </span>
+                  )}
                 </Link>
               </li>
             );

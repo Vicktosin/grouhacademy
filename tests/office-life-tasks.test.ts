@@ -103,9 +103,9 @@ const state = {
 
 test("the submission text gives the workday, finish time, day score and each step for the mentor", () => {
   const text = officeLifeSubmissionText({ day: 2, title: "Client launch day", completedAt: new Date("2026-10-17T10:00:00Z"), score: 82, state });
-  assert.match(text, /Office Life workday 2: Client launch day/);
+  assert.match(text, /Workday 2 in My Office: Client launch day/);
   assert.match(text, /Finished: .*Oct 17.*\(WAT\)/);
-  assert.match(text, /Office Life score for the day: 82\/100/);
+  assert.match(text, /Workday score: 82\/100/);
   assert.match(text, /1\. Morning email: read/);
   assert.match(text, /2\. Status report: 82\/100/);
   assert.match(text, /Did well: Clear next steps/);
@@ -170,8 +170,8 @@ function card(info: ReturnType<typeof officeLifeTaskInfo>, status: InternshipTas
 
 test("the task card has a button to the workday and no text box", () => {
   const html = card(officeLifeTaskInfo(2, { ...workday, stepsDone: 2 }, false, during));
-  assert.match(html, /href="\/internship\/dashboard\/office-life\?day=2"/);
-  assert.match(html, /Open the workday in Office Life/);
+  assert.match(html, /href="\/internship\/dashboard\/office\?day=2"/);
+  assert.match(html, /Open the workday in My Office/);
   assert.match(html, /In progress \(2 of 5 steps done\)/);
   assert.match(html, /Workday opens: .*\(WAT\)/);
   assert.match(html, /Workday due: .*\(WAT\)/);
@@ -180,7 +180,7 @@ test("the task card has a button to the workday and no text box", () => {
 
 test("the task card says when the workday isn't open yet, stays open after it is due, or is done and accepted", () => {
   assert.match(card(officeLifeTaskInfo(2, workday, false, new Date("2026-10-16T00:00:00Z"))), /hasn(&#x27;|')t opened yet/);
-  assert.match(card(officeLifeTaskInfo(2, workday, false, new Date("2026-10-20T00:00:00Z"))), /Open the workday in Office Life/);
+  assert.match(card(officeLifeTaskInfo(2, workday, false, new Date("2026-10-20T00:00:00Z"))), /Open the workday in My Office/);
   const done = officeLifeTaskInfo(2, { ...workday, stepsDone: 5, completedAt: "2026-10-17T15:00:00Z" }, true, during);
   const html = card(done, "Passed");
   assert.match(html, /Completed and submitted/);

@@ -6,10 +6,17 @@ import { ensureDevelopmentInternship } from "@/lib/dev-internship";
 import { getAuthorizedHomeRouteForRoles } from "@/lib/supabase/auth";
 import {
   DEV_AUTH_COOKIE_NAME,
+  DEV_AUTH_FRESH_COOKIE_NAME,
+  getValidatedFreshId,
   isDevelopmentBypassEnabled,
 } from "@/lib/dev-auth-cookie";
 
-export { DEV_AUTH_COOKIE_NAME, isDevelopmentBypassEnabled };
+export {
+  DEV_AUTH_COOKIE_NAME,
+  DEV_AUTH_FRESH_COOKIE_NAME,
+  getValidatedFreshId,
+  isDevelopmentBypassEnabled,
+};
 
 export const DEVELOPMENT_TEST_ROLES = [
   RoleName.ADMIN,
@@ -23,8 +30,9 @@ export const DEVELOPMENT_TEST_ROLES = [
 export type DevelopmentRole = (typeof DEVELOPMENT_TEST_ROLES)[number];
 
 type DevelopmentAuthCache = {
-  userIds: Map<DevelopmentRole, string>;
-  initializationPromises: Map<DevelopmentRole, Promise<string>>;
+  // Keyed by role, or "INTERN:<fresh id>" for a fresh test intern.
+  userIds: Map<string, string>;
+  initializationPromises: Map<string, Promise<string>>;
   permissionCache: Map<DevelopmentRole, string[]>;
   permissionPromises: Map<DevelopmentRole, Promise<string[]>>;
 };
@@ -35,8 +43,8 @@ const globalForDevelopmentAuth = globalThis as typeof globalThis & {
 
 const developmentAuthCache =
   globalForDevelopmentAuth.__grouhDevelopmentAuthCache ?? {
-    userIds: new Map<DevelopmentRole, string>(),
-    initializationPromises: new Map<DevelopmentRole, Promise<string>>(),
+    userIds: new Map<string, string>(),
+    initializationPromises: new Map<string, Promise<string>>(),
     permissionCache: new Map<DevelopmentRole, string[]>(),
     permissionPromises: new Map<DevelopmentRole, Promise<string[]>>(),
   };
@@ -65,6 +73,17 @@ export async function getDevelopmentAuthRole(): Promise<DevelopmentRole | null> 
   const cookieValue = cookieStore.get(DEV_AUTH_COOKIE_NAME)?.value;
 
   return getValidatedDevelopmentRole(cookieValue);
+}
+
+// The fresh test intern's id, when "Start fresh as a new intern" was used.
+export async function getDevelopmentFreshId(): Promise<string | null> {
+  if (!isDevelopmentBypassEnabled()) {
+    return null;
+  }
+
+  const cookieStore = await cookies();
+
+  return getValidatedFreshId(cookieStore.get(DEV_AUTH_FRESH_COOKIE_NAME)?.value);
 }
 
 export async function getDevelopmentRolePermissions(
@@ -132,8 +151,13 @@ export function getDevelopmentRouteForRole(role: DevelopmentRole): string {
   return getAuthorizedHomeRouteForRoles([role]);
 }
 
-function developmentUserEmail(role: DevelopmentRole): string {
-  return `dev-${role.toLowerCase()}@developer.local`;
+function developmentUserEmail(
+  role: DevelopmentRole,
+  freshId: string | null = null,
+): string {
+  return freshId
+    ? `dev-new-intern-${freshId}@developer.local`
+    : `dev-${role.toLowerCase()}@developer.local`;
 }
 
 export async function ensureDevelopmentUser(
@@ -145,48 +169,60 @@ export async function ensureDevelopmentUser(
     );
   }
 
-  const cachedUserId = developmentAuthCache.userIds.get(role);
+  // A fresh test intern is only ever an intern.
+  const freshId =
+    role === RoleName.INTERN ? await getDevelopmentFreshId() : null;
+  const cacheKey = freshId ? `${role}:${freshId}` : role;
+
+  const cachedUserId = developmentAuthCache.userIds.get(cacheKey);
 
   if (cachedUserId) {
     return cachedUserId;
   }
 
-  const existingPromise = developmentAuthCache.initializationPromises.get(role);
+  const existingPromise =
+    developmentAuthCache.initializationPromises.get(cacheKey);
 
   if (existingPromise) {
     return existingPromise;
   }
 
-  const initializationPromise = initializeDevelopmentUser(role);
+  const initializationPromise = initializeDevelopmentUser(role, freshId);
 
-  developmentAuthCache.initializationPromises.set(role, initializationPromise);
+  developmentAuthCache.initializationPromises.set(
+    cacheKey,
+    initializationPromise,
+  );
 
   try {
     const userId = await initializationPromise;
 
-    developmentAuthCache.userIds.set(role, userId);
+    developmentAuthCache.userIds.set(cacheKey, userId);
 
     return userId;
   } finally {
-    developmentAuthCache.initializationPromises.delete(role);
+    developmentAuthCache.initializationPromises.delete(cacheKey);
   }
 }
 
 async function initializeDevelopmentUser(
   role: DevelopmentRole,
+  freshId: string | null,
 ): Promise<string> {
-  const userId = await findOrCreateDevelopmentUser(role);
-  // Test interns and students skip onboarding, the exam and payment.
-  if (role === RoleName.INTERN || role === RoleName.STUDENT)
+  const userId = await findOrCreateDevelopmentUser(role, freshId);
+  // Test interns and students skip onboarding, the exam and payment. A fresh
+  // test intern starts from nothing, like a real new sign-up.
+  if (!freshId && (role === RoleName.INTERN || role === RoleName.STUDENT))
     await ensureDevelopmentInternship(userId, developmentUserEmail(role));
   return userId;
 }
 
 async function findOrCreateDevelopmentUser(
   role: DevelopmentRole,
+  freshId: string | null,
 ): Promise<string> {
   const prisma = getPrisma();
-  const email = developmentUserEmail(role);
+  const email = developmentUserEmail(role, freshId);
 
   const existingUser = await prisma.user.findUnique({
     where: {
@@ -232,7 +268,7 @@ async function findOrCreateDevelopmentUser(
     const user = await prisma.user.create({
       data: {
         email,
-        name: `Dev ${role}`,
+        name: freshId ? `New Intern ${freshId.toUpperCase()}` : `Dev ${role}`,
       },
       select: {
         id: true,

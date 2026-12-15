@@ -48,7 +48,13 @@ export function internshipCertificateContent(certificate: {
   certificateNumber: string;
   verificationId: string;
   revokedAt?: string | null;
+  /** Company Simulation: the company this level was modelled on. */
+  simulatedCompany?: string | null;
 }): CertificateContent {
+  const period = certificate.periodLabel ? `Internship period: ${certificate.periodLabel}` : "";
+  const simulation = certificate.simulatedCompany
+    ? `Trained in a Sabirole work simulation modelled on ${certificate.simulatedCompany}`
+    : "";
   return {
     eyebrow: "Internship programme",
     heading: "Certificate of Internship",
@@ -56,9 +62,7 @@ export function internshipCertificateContent(certificate: {
     statement:
       "has successfully completed the {academyName} virtual internship, demonstrating practical, career-ready skills through hands-on tasks and collaborative group projects in",
     achievement: certificate.programName,
-    detail: certificate.periodLabel
-      ? `Internship period: ${certificate.periodLabel}`
-      : "",
+    detail: [period, simulation].filter(Boolean).join(" · "),
     issuedLabel: formatCertificateDate(certificate.issuedAt),
     certificateNumber: certificate.certificateNumber,
     verificationId: certificate.verificationId,
