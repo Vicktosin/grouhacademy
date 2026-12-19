@@ -401,7 +401,7 @@ export function castFor(trackName: string, levelName?: string): Cast {
 export type MeetingLine = { speaker: PersonId; text: string } | { you: string };
 
 export type Step =
-  | { id: string; kind: "inbox"; title: string; from: PersonId; subject: string; body: string }
+  | { id: string; kind: "inbox"; title: string; from: PersonId; subject: string; body: string; resourceHref?: string | null; resourceTitle?: string | null }
   | {
       id: string;
       kind: "meeting";
@@ -411,6 +411,8 @@ export type Step =
       participants: PersonId[];
       lines: MeetingLine[];
       rubric: string;
+      resourceHref?: string | null;
+      resourceTitle?: string | null;
     }
   | {
       id: string;
@@ -420,9 +422,11 @@ export type Step =
       to: PersonId[];
       cc: PersonId[];
       rubric: string;
+      resourceHref?: string | null;
+      resourceTitle?: string | null;
     }
-  | { id: string; kind: "report"; title: string; task: string; fields: string[]; rubric: string }
-  | { id: string; kind: "work"; title: string; task: string; rubric: string; labScenarioId?: string | null };
+  | { id: string; kind: "report"; title: string; task: string; fields: string[]; rubric: string; resourceHref?: string | null; resourceTitle?: string | null }
+  | { id: string; kind: "work"; title: string; task: string; rubric: string; labScenarioId?: string | null; resourceHref?: string | null; resourceTitle?: string | null };
 
 export type Workday = {
   day: number;

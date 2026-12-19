@@ -70,6 +70,8 @@ export default function CourseLearningPlayer({
   itemLabel = "Course",
   backHref = "/student/my-courses",
   lessonsApiPath = `/api/courses/${course.slug}/lessons`,
+  initialModuleId,
+  initialLessonId,
 }: {
   course: LearnCourseData;
   initialCompletedLessons: number;
@@ -80,9 +82,13 @@ export default function CourseLearningPlayer({
   backHref?: string;
   /** Lesson progress is POSTed to `${lessonsApiPath}/${lessonId}/progress`. */
   lessonsApiPath?: string;
+  initialModuleId?: string;
+  initialLessonId?: string;
 }) {
-  const [selectedModule, setSelectedModule] = useState(0);
-  const [selectedLesson, setSelectedLesson] = useState(0);
+  const initialModuleIndex = Math.max(0, course.modules.findIndex((module) => module.id === initialModuleId));
+  const initialLessonIndex = Math.max(0, course.modules[initialModuleIndex]?.lessons.findIndex((lesson) => lesson.id === initialLessonId) ?? 0);
+  const [selectedModule, setSelectedModule] = useState(initialModuleIndex);
+  const [selectedLesson, setSelectedLesson] = useState(initialLessonIndex);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [playingMedia, setPlayingMedia] = useState("");
   const [isPaused, setIsPaused] = useState(false);

@@ -11,6 +11,7 @@ import { recommend } from "../lib/simulation/recommend";
 import { buildRoleProfile, buildTaskBrief, personasFor, roleTitle, simEmailFor, staffIdFor, type SimCompany } from "../lib/simulation/role";
 import { rethemeOfficeLife } from "../lib/simulation/office-life";
 import { SIMULATION_WORK, stakeholderRole } from "../data/simulation-clients";
+import { CURRICULUM } from "../lib/curriculum";
 import { defaultOfficeLifeContent } from "../lib/office-life/content";
 import { inSentence, taskCompetencies, trackFamily } from "../lib/simulation/tracks";
 
@@ -224,6 +225,14 @@ test("the work is for the company itself: its own product, asked for by its own 
         assert.ok(out.cast.client.email.endsWith(`@${seed.slug}.sim.sabirole.com`), `${label}: ${out.cast.client.email}`);
         assert.match(out.clientCompany, /team$/, `${label}: simulated team label`);
         const text = JSON.stringify(out);
+        const courseLevel = CURRICULUM.find((item) => item.track === track)?.levels.find((item) => item.name === level);
+        for (const week of courseLevel?.weeks ?? []) {
+          const officeDay = out.workdays.find((day) => day.day === week.week);
+          assert.ok(officeDay, label + ": Week " + week.week + " Office Life day exists");
+          const dayText = JSON.stringify(officeDay);
+          assert.ok(dayText.includes(week.topic), label + ": Week " + week.week + " topic is in Office Life");
+        }
+        assert.doesNotMatch(text, /Prepare discovery questions|Understanding the client/i, label + ": no unrelated legacy discovery script");
         const oldFirst = content.cast.client.name.replace(/^Dr /, "").split(" ")[0];
         const newFirst = out.cast.client.name.split(" ")[0];
         for (const gone of [content.clientCompany, content.clientBusiness, content.cast.client.name, content.cast.client.email, ...(oldFirst === newFirst || (Object.values(content.cast).some((person) => person.id !== "client" && person.name.split(" ")[0] === oldFirst)) ? [] : [oldFirst])])

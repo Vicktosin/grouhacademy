@@ -39,7 +39,7 @@ async function internContext(userId: string) {
         payment: { is: { status: "PAID" } },
       },
       orderBy: [{ level: { rank: "desc" } }, { createdAt: "desc" }],
-      select: { id: true, selfPacedStartDate: true, programId: true, levelId: true, level: { select: { name: true, rank: true } }, program: { select: { name: true } }, cohort: { select: { name: true, startDate: true, endDate: true } } },
+      select: { id: true, selfPacedStartDate: true, programId: true, levelId: true, level: { select: { name: true, rank: true } }, program: { select: { name: true } }, cohort: { select: { id: true, name: true, startDate: true, endDate: true } } },
     }),
     prisma.user.findUnique({
       where: { id: userId },
@@ -93,10 +93,120 @@ export function currentWorkdayForContent(content: OfficeLifeContent, workday: Wo
   return companySimulation && !completedAt ? workday : { ...workday, ...(snapshot ?? {}) };
 }
 
-async function contentFor(programId: string, levelId: string, track: string, levelName: string, intern: string, applicationId?: string): Promise<OfficeLifeContent> {
+async function contentFor(programId: string, levelId: string, track: string, levelName: string, intern: string, applicationId?: string, context?: Context): Promise<OfficeLifeContent> {
   const saved = await getPrisma().officeLifeContent.findUnique({ where: { programId_levelId: { programId, levelId } }, select: { content: true } });
-  const content = parseOfficeLifeContent(saved?.content) ?? defaultOfficeLifeContent(track, levelName);
-  return personalizeOfficeLifeContent(await atSimulationCompany(content, applicationId, track, levelName), intern);
+  // Office Life content stored before the curriculum/company alignment contains
+  // stale fictional-client scripts. Current tracks should always use the live
+  // curriculum plan; retain saved plans only for tracks without curriculum data.
+  const content = defaultOfficeLifeContent(track, levelName);
+  const legacyContent = parseOfficeLifeContent(saved?.content);
+  const sourceContent = content.workdays.some((day) => day.steps.some((step) => step.id.includes("-curriculum-")))
+    ? content
+    : legacyContent ?? content;
+  const companyContent = await atSimulationCompany(sourceContent, applicationId, track, levelName);
+  return personalizeOfficeLifeContent(context ? await alignAssignedLearning(companyContent, context) : companyContent, intern);
+}
+
+const resourceWords = (value: string) => new Set(value.toLowerCase().match(/[a-z0-9+#.-]{3,}/g) ?? []);
+
+/** Ground each Office Life week in the actual tasks and media assigned to this learner. */
+async function alignAssignedLearning(content: OfficeLifeContent, context: Context): Promise<OfficeLifeContent> {
+  const prisma = getPrisma();
+  const assignments = await prisma.internshipTask.findMany({
+    where: {
+      opensWeek: { in: content.workdays.map((day) => day.day) },
+      OR: [
+        { applicationId: context.applicationId },
+        ...(context.cohort ? [{ cohortId: context.cohort.id }] : []),
+      ],
+    },
+    orderBy: [{ opensWeek: "asc" }, { opensDay: "asc" }, { title: "asc" }],
+    select: {
+      title: true, description: true, opensWeek: true, officeLifeDay: true, labScenarioId: true,
+      labScenario: { select: { id: true, title: true, brief: true, checks: true } },
+    },
+  });
+  const resources = await prisma.internResource.findMany({
+    where: { status: "PUBLISHED", level: { rank: { lte: context.level.rank } }, tracks: { some: { programId: context.programId } } },
+    select: {
+      slug: true, title: true,
+      modules: { orderBy: { order: "asc" }, select: { id: true, title: true, videoUrl: true, lessons: { orderBy: { order: "asc" }, select: { id: true, title: true, videoUrl: true } } } },
+    },
+  });
+
+  return {
+    ...content,
+    workdays: content.workdays.map((workday) => {
+      const week = assignments.filter((task) => task.opensWeek === workday.day);
+      const core = week.find((task) => !task.labScenarioId && task.officeLifeDay == null) ?? week.find((task) => task.officeLifeDay == null);
+      const labTask = week.find((task) => task.labScenario);
+      const scenario = labTask?.labScenario;
+      const assignmentTitle = core?.title;
+      const assignmentDescription = core?.description?.trim();
+      const searchWords = resourceWords(`${workday.title} ${assignmentTitle ?? ""} ${assignmentDescription ?? ""} ${scenario?.title ?? ""} ${scenario?.brief ?? ""}`);
+      const videoCandidates = resources.flatMap((resource) => resource.modules.flatMap((module) => [
+        ...(module.videoUrl ? [{ resource, module, lesson: null as (typeof module.lessons)[number] | null, title: module.title }] : []),
+        ...module.lessons.filter((lesson) => lesson.videoUrl).map((lesson) => ({ resource, module, lesson, title: lesson.title })),
+      ]));
+      const ranked = videoCandidates.map((candidate) => {
+        const words = resourceWords(`${candidate.resource.title} ${candidate.module.title} ${candidate.title}`);
+        return { ...candidate, score: [...searchWords].filter((word) => words.has(word)).length };
+      }).sort((a, b) => b.score - a.score);
+      const video = ranked[0]?.score ? ranked[0] : null;
+      const resourceHref = video
+        ? `/internship/dashboard/resources/${encodeURIComponent(video.resource.slug)}?moduleId=${encodeURIComponent(video.module.id)}${video.lesson ? `&lessonId=${encodeURIComponent(video.lesson.id)}` : ""}`
+        : null;
+      const resourceTitle = video ? `${video.resource.title}: ${video.title}` : null;
+      const labText = scenario ? `${scenario.title}: ${scenario.brief}` : "No Practice Lab exercise is assigned for this week.";
+      const taskText = assignmentTitle
+        ? `${assignmentTitle}${assignmentDescription ? ` — ${assignmentDescription}` : ""}`
+        : null;
+
+      return {
+        ...workday,
+        summary: taskText ? `This week's assigned task: ${taskText}${scenario ? ` Practice it in ${scenario.title}.` : ""}${resourceTitle ? ` Supporting video: ${resourceTitle}.` : ""}` : workday.summary,
+        steps: workday.steps.map((step) => {
+          if (!taskText) return step;
+          if (step.id.endsWith("-curriculum-brief") && step.kind === "inbox") return {
+            ...step,
+            body: `Hi {{intern}},\n\nYour assigned task for Week ${workday.day} is “${taskText}”. Follow these instructions as written and submit the work on your Tasks page.\n\n${scenario ? `Practise the same skill in the Practice Lab exercise “${labText}”.` : "Use the task instructions and the supporting learning materials for practice."}${resourceTitle ? `\n\nSupporting video: ${resourceTitle}.` : ""}\n\nBring questions to our check-in.\n\n${content.cast.manager.name}`,
+            resourceHref,
+            resourceTitle,
+          };
+          if (step.id.endsWith("-curriculum-kickoff") && step.kind === "meeting") return {
+            ...step,
+            agenda: `Confirm the assigned task “${assignmentTitle}”, its instructions, and how to practise and report the same deliverable.`,
+            lines: step.lines.map((line) => "speaker" in line && line.speaker === "manager"
+              ? { ...line, text: `Your assigned task is “${taskText}”. Follow those instructions and submit that deliverable on your Tasks page. ${scenario ? `Practise the same skill in the “${scenario.title}” Practice Lab exercise.` : "Use the supporting materials listed for the task."} ${resourceTitle ? `Watch “${resourceTitle}” in the Resource Library.` : "Bring any questions about the instructions to me."}` }
+              : "speaker" in line && line.speaker === "supporter"
+                ? { ...line, text: scenario ? `The Practice Lab exercise is “${scenario.title}”. ${scenario.brief}` : "Use the task's supporting materials to practise, then bring one specific question." }
+                : line),
+            rubric: `Restates the assigned task “${assignmentTitle}”, follows its instructions, and reports evidence from the same deliverable.`,
+            resourceHref,
+            resourceTitle,
+          };
+          if (step.id.endsWith("-curriculum-practice") && step.kind === "work") return {
+            ...step,
+            title: scenario ? `Practice Lab: ${scenario.title}` : `Work on: ${assignmentTitle}`,
+            task: scenario ? `Complete the assigned Practice Lab exercise “${scenario.title}”. ${scenario.brief} Then submit “${assignmentTitle}” on your Tasks page using its instructions.` : `Complete “${taskText}” on your Tasks page, following the listed instructions.`,
+            rubric: scenario ? `Complete the assigned “${scenario.title}” exercise, then connect that practice to “${assignmentTitle}”.` : `Submit evidence for the assigned task “${assignmentTitle}”.`,
+            labScenarioId: scenario?.id ?? null,
+            resourceHref,
+            resourceTitle,
+          };
+          if (step.id.endsWith("-curriculum-report") && step.kind === "report") return {
+            ...step,
+            task: `Report on the assigned task “${taskText}”. State what you completed, point to the evidence submitted on Tasks${scenario ? ` and your “${scenario.title}” Practice Lab result` : ""}, identify any blocker, and name your next step.`,
+            fields: ["Assigned task and what I completed", "Evidence or Practice Lab result", "Blocker or question", "Next step"],
+            rubric: `The report refers to “${assignmentTitle}” and includes evidence from its corresponding task and practice work.`,
+            resourceHref,
+            resourceTitle,
+          };
+          return step;
+        }),
+      };
+    }),
+  };
 }
 
 /**
@@ -180,7 +290,7 @@ function people(cast: Cast) {
 export async function officeLifeOverview(userId: string, preview: boolean) {
   const context = await internContext(userId);
   if (!context) return { enrolled: false as const };
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId, context);
   const rows = await getPrisma().officeLifeDay.findMany({
     where: { userId, programId: context.programId, levelId: context.levelId },
     select: { day: true, score: true, completedAt: true, state: true },
@@ -246,7 +356,7 @@ function view(workday: Workday, state: DayState) {
 export async function officeLifeDay(userId: string, day: number, preview: boolean) {
   const context = await internContext(userId);
   if (!context) return { error: "Your office opens once you're admitted to a track.", status: 403 } as const;
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId, context);
   const row = await getPrisma().officeLifeDay.findUnique({
     where: { userId_programId_levelId_day: { userId, programId: context.programId, levelId: context.levelId, day } },
     select: { state: true, score: true, completedAt: true },
@@ -308,7 +418,7 @@ const asPeople = (value: unknown) =>
 export async function officeLifeAct(userId: string, day: number, preview: boolean, input: OfficeLifeAction) {
   const context = await internContext(userId);
   if (!context) return { error: "Your office opens once you're admitted to a track.", status: 403 } as const;
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId, context);
 
   const prisma = getPrisma();
   const key = { userId_programId_levelId_day: { userId, programId: context.programId, levelId: context.levelId, day } };
@@ -469,7 +579,7 @@ export { WORKDAYS };
 export async function officeLifeProgress(userId: string, preview: boolean) {
   const context = await internContext(userId);
   if (!context) return null;
-  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId);
+  const content = await contentFor(context.programId, context.levelId, context.track, context.level.name, context.you, context.applicationId, context);
   const rows = await getPrisma().officeLifeDay.findMany({
     where: { userId, programId: context.programId, levelId: context.levelId },
     select: { day: true, score: true, completedAt: true, state: true },

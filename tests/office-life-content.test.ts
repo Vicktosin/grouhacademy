@@ -1,11 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { CURRICULUM, taskPart } from "../lib/curriculum";
 import {
   defaultOfficeLifeContent,
   parseOfficeLifeContent,
   personalizeOfficeLifeContent,
 } from "../lib/office-life/content";
+
+test("Office Life briefs, meetings, practice and reports match every curriculum week", () => {
+  for (const track of CURRICULUM) for (const level of track.levels) {
+    const content = defaultOfficeLifeContent(track.track, level.name);
+    for (const week of level.weeks) {
+      const day = content.workdays.find((item) => item.day === week.week);
+      assert.ok(day, `${track.track} ${level.name} Week ${week.week} has an Office Life day`);
+      const script = JSON.stringify(day);
+      assert.ok(script.includes(week.topic), `${track.track} ${level.name} Week ${week.week} names its curriculum topic`);
+      assert.ok(script.includes(week.outcome), `${track.track} ${level.name} Week ${week.week} uses its learning outcome`);
+      const assignment = week.tasks.find((task) => taskPart(task) === "main") ?? week.tasks.find((task) => taskPart(task) === "lab");
+      if (assignment) {
+        assert.ok(script.includes(assignment.title), `${track.track} ${level.name} Week ${week.week} references its task title`);
+        assert.ok(script.includes(assignment.instructions), `${track.track} ${level.name} Week ${week.week} references its task instructions`);
+      }
+    }
+  }
+});
 
 test("every current track and level gets a valid four-week work-life plan", () => {
   const tracks = ["Digital Marketing", "Social Media Marketing", "AI for Content Creation", "AI Automation", "Front-End Development", "Back-End Engineering", "Product Design Internship", "Software Development Internship", "WordPress Development", "Special Class"];

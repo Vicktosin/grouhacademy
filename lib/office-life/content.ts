@@ -1,4 +1,5 @@
 import { MILESTONES } from "@/data/milestones";
+import { CURRICULUM, taskPart } from "@/lib/curriculum";
 import { z } from "zod";
 import { castFor, type Cast, type MeetingLine, type PersonId, type Step, type Workday } from "@/lib/office-life/story";
 import { isValidSchedulePoint, type SchedulePoint } from "@/lib/task-schedule";
@@ -12,11 +13,11 @@ const lineSchema = z.union([
 ]);
 
 const stepSchema = z.discriminatedUnion("kind", [
-  z.object({ id: text(80), kind: z.literal("inbox"), title: text(200), from: personId, subject: text(200), body: text(4000) }),
-  z.object({ id: text(80), kind: z.literal("meeting"), title: text(200), agenda: text(1000), meetingType: z.enum(["meeting", "interview"]).optional(), participants: z.array(personId).min(1).max(5), lines: z.array(lineSchema).min(1).max(100), rubric: text(3000) }),
-  z.object({ id: text(80), kind: z.literal("email"), title: text(200), task: text(2000), to: z.array(personId).min(1).max(5), cc: z.array(personId).max(5), rubric: text(3000) }),
-  z.object({ id: text(80), kind: z.literal("report"), title: text(200), task: text(2000), fields: z.array(text(200)).min(1).max(10), rubric: text(3000) }),
-  z.object({ id: text(80), kind: z.literal("work"), title: text(200), task: text(2000), rubric: text(3000), labScenarioId: z.string().max(100).nullable().optional() }),
+  z.object({ id: text(80), kind: z.literal("inbox"), title: text(200), from: personId, subject: text(200), body: text(4000), resourceHref: z.string().max(500).nullable().optional(), resourceTitle: z.string().max(200).nullable().optional() }),
+  z.object({ id: text(80), kind: z.literal("meeting"), title: text(200), agenda: text(1000), meetingType: z.enum(["meeting", "interview"]).optional(), participants: z.array(personId).min(1).max(5), lines: z.array(lineSchema).min(1).max(100), rubric: text(3000), resourceHref: z.string().max(500).nullable().optional(), resourceTitle: z.string().max(200).nullable().optional() }),
+  z.object({ id: text(80), kind: z.literal("email"), title: text(200), task: text(2000), to: z.array(personId).min(1).max(5), cc: z.array(personId).max(5), rubric: text(3000), resourceHref: z.string().max(500).nullable().optional(), resourceTitle: z.string().max(200).nullable().optional() }),
+  z.object({ id: text(80), kind: z.literal("report"), title: text(200), task: text(2000), fields: z.array(text(200)).min(1).max(10), rubric: text(3000), resourceHref: z.string().max(500).nullable().optional(), resourceTitle: z.string().max(200).nullable().optional() }),
+  z.object({ id: text(80), kind: z.literal("work"), title: text(200), task: text(2000), rubric: text(3000), labScenarioId: z.string().max(100).nullable().optional(), resourceHref: z.string().max(500).nullable().optional(), resourceTitle: z.string().max(200).nullable().optional() }),
 ]);
 
 const workdaySchema = z.object({
@@ -143,7 +144,7 @@ export function interviewScript(track: string, level: string, role: string): Wor
   };
 }
 
-function weeklyActivities(track: string, level: string, you: string): Workday[] {
+function legacyWeeklyActivities(track: string, level: string, you: string): Workday[] {
   const cast = castFor(track, level);
   const noun = cast.project.replace(/^(an?|the) /i, "");
   const manager = cast.manager.name.split(" ")[0];
@@ -286,6 +287,100 @@ function weeklyActivities(track: string, level: string, you: string): Workday[] 
   }));
 }
 
+/**
+ * Office Life is a guided workplace companion to the curriculum, not a
+ * separate client-project course. Use the exact weekly topic and assignment
+ * from the Tasks page so manager mail, meetings, Practice Lab directions and
+ * reports all point at the same level-sized skill.
+ */
+function curriculumAlignedActivities(track: string, level: string, you: string): Workday[] {
+  const curriculumTrack = CURRICULUM.find((item) => item.track === track);
+  const curriculumLevel = curriculumTrack?.levels.find((item) => item.name === level);
+  if (!curriculumLevel?.weeks.length) return legacyWeeklyActivities(track, level, you);
+
+  const cast = castFor(track, level);
+  const legacy = legacyWeeklyActivities(track, level, you);
+  const manager = cast.manager.name.split(" ")[0];
+
+  return curriculumLevel.weeks.map((week, index) => {
+    const number = week.week;
+    const mainTask = week.tasks.find((task) => taskPart(task) === "main");
+    const practiceTask = week.tasks.find((task) => taskPart(task) === "lab");
+    const assignmentTitle = mainTask?.title ?? practiceTask?.title ?? week.topic;
+    const assignmentInstructions = mainTask?.instructions ?? practiceTask?.instructions ?? week.outcome;
+    const practiceTitle = practiceTask?.title ?? null;
+    const focus = `Week ${number}: ${week.topic}`;
+    const taskBrief = `${assignmentTitle} — ${assignmentInstructions}`;
+    const hiringSteps = level === "Beginner" && number === 1
+      ? legacy[0]?.steps.filter((step) => step.id.startsWith("w1-") && !step.id.includes("plan")) ?? []
+      : [];
+    const weekSteps: Step[] = [
+      ...hiringSteps,
+      {
+        id: `w${number}-curriculum-brief`,
+        kind: "inbox",
+        title: `This week's brief: ${week.topic}`,
+        from: "manager",
+        subject: `${focus} — your assignment and support`,
+        body: `Hi ${you},\n\nOur focus this week is ${week.topic}. By the end of the week, you should be able to ${week.outcome}.\n\nYour core task is ${taskBrief}. The Tasks page has the submission requirements. First, review the matching lesson in the Resource Library. Then use ${practiceTitle ? `the Practice Lab exercise “${practiceTitle}”` : "the resources and tools listed in the task"} to practise the same skill.\n\nFor our team, apply only this week's skill to a small part of ${cast.project}. We will check your understanding before you expand the work.\n\n${cast.manager.name}`,
+      },
+      {
+        id: `w${number}-curriculum-kickoff`,
+        kind: "meeting",
+        title: `Team check-in: ${week.topic}`,
+        agenda: `Clarify this week's ${track} learning goal, assignment and the small part of ${cast.project} where you will apply it`,
+        participants: ["manager", "supporter"],
+        lines: [
+          { speaker: "manager", text: `${you}, this week's focus is ${week.topic}. The learning goal is to ${week.outcome}. Your core assignment is: ${assignmentTitle}.` },
+          { you: `Restate what I need to do for ${assignmentTitle} and name the first step.` },
+          { speaker: "supporter", text: `You can find the lesson for ${week.topic} in the Resource Library${practiceTitle ? `, then practise with “${practiceTitle}” in the Practice Lab` : ""}. Bring back one question if anything is unclear.` },
+          { you: `Ask one specific question about the assignment or explain how I will check that my work meets its instructions.` },
+          { speaker: "manager", text: `Keep the work within this week's scope. Apply the skill to a small part of ${cast.project}; the full task and submission instructions are on your Tasks page.` },
+          { you: "Summarize the agreed task, where I will practise, and what evidence I will submit." },
+        ],
+        rubric: `Accurately restates the ${week.topic} assignment, identifies an appropriate resource or practice step, stays within the ${level} scope, and explains the evidence or question to bring back.`,
+      },
+      ...(practiceTitle ? [{
+        id: `w${number}-curriculum-practice`,
+        kind: "work" as const,
+        title: `Practise this week's skill: ${week.topic}`,
+        task: `Open this week's assigned Practice Lab exercise, “${practiceTitle}”, from the Tasks page. Practise ${week.outcome}. Keep the work focused on the exercise instructions, then return to Tasks to complete the core assignment: ${assignmentTitle}.`,
+        rubric: `Uses the assigned ${week.topic} exercise, follows its instructions and can explain one thing learned or one question to discuss with ${manager}.`,
+        labScenarioId: null,
+      }] : [{
+        id: `w${number}-curriculum-plan`,
+        kind: "email" as const,
+        title: `Plan your ${week.topic} task`,
+        task: `Email ${manager} a short plan for completing “${assignmentTitle}”. Name the relevant resource, your first step and how you will check the result against the task instructions.`,
+        to: ["manager" as const],
+        cc: [],
+        rubric: `Plan is specific to ${week.topic}, uses a relevant resource and includes a practical check against the assignment instructions.`,
+      }]),
+      {
+        id: `w${number}-curriculum-report`,
+        kind: "report",
+        title: `Progress report: ${week.topic}`,
+        task: `Report to ${manager} on “${assignmentTitle}”. State what you completed or practised, the evidence you have, one question or blocker, and your next step. Submit the core task through Tasks using its listed instructions.`,
+        fields: ["What I completed or practised", "Evidence, question or blocker", "Next step"],
+        rubric: `Report refers to the actual ${week.topic} task, gives honest evidence of progress, identifies a real question or blocker and states a clear next step.`,
+      },
+    ];
+
+    return {
+      day: number,
+      title: focus,
+      summary: `${week.outcome} Apply it as part of the team project: ${cast.project}. Use this week's assigned lesson and Practice Lab exercise before submitting the core task.`,
+      opensWeek: number,
+      opensDay: 1,
+      opensTime: "09:00",
+      dueWeek: number,
+      dueDay: 7,
+      dueTime: "23:59",
+      steps: weekSteps,
+    };
+  });
+}
+
 export function defaultOfficeLifeContent(track: string, level = "Beginner"): OfficeLifeContent {
   const cast = castFor(track, level);
   return {
@@ -297,7 +392,7 @@ export function defaultOfficeLifeContent(track: string, level = "Beginner"): Off
     project: cast.project,
     labTool: cast.labTool,
     cast: Object.fromEntries((["ceo", "manager", "supporter", "challenger", "client"] as PersonId[]).map((id) => [id, cast[id]])) as Record<PersonId, Cast[PersonId]>,
-    workdays: weeklyActivities(track, level, "{{intern}}"),
+    workdays: curriculumAlignedActivities(track, level, "{{intern}}"),
   };
 }
 

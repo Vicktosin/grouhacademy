@@ -110,6 +110,7 @@ function Lobby({ day, meeting, onJoin }: { day: DayData; meeting: MeetingStep; o
         {meeting.meetingType === "interview" && <span className="mb-2 w-fit rounded-full bg-[#E8EAED] px-3 py-1 text-[11px] font-semibold uppercase text-[#3C4043]">Job interview</span>}
         <p className="text-[24px]">{meeting.title}</p>
         <p className="mt-2 text-[14px] text-[#5F6368]">{meeting.agenda}</p>
+        {meeting.resourceHref && <a href={meeting.resourceHref} className="mt-3 inline-flex rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">Watch supporting video: {meeting.resourceTitle ?? "Open Resource Library"}</a>}
         <div className="mt-4 flex justify-center gap-2 md:justify-start">
           {meeting.participants.map((id) => (
             <span key={id} title={personById(day.people, id).name}>
@@ -361,6 +362,7 @@ function Recap({ day, meeting, onBack }: { day: DayData; meeting: MeetingStep; o
           </p>
         ))}
       </div>
+      {meeting.resourceHref && <a href={meeting.resourceHref} className="mt-4 inline-flex rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">Watch supporting video: {meeting.resourceTitle ?? "Open Resource Library"}</a>}
       {meeting.feedback && <CoachCard feedback={meeting.feedback} />}
     </div>
   );

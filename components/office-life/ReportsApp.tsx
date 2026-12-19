@@ -52,6 +52,7 @@ export default function ReportsApp({ day, act, onSent }: { day: DayData; act: Ac
           <p className="mt-1 text-[13px] text-[#5F6368]">
             {current.task} To: {manager.name}, {manager.role}
           </p>
+          {current.resourceHref && <a href={current.resourceHref} className="mt-3 inline-flex rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">Watch supporting video: {current.resourceTitle ?? "Open Resource Library"}</a>}
           {current.kind === "work" && current.labScenarioId && (
             <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-3">
               <p className="text-xs font-semibold text-[#1C1D52]">Practice Lab exercise required</p>

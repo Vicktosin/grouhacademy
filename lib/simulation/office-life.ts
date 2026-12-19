@@ -1,5 +1,6 @@
 import type { OfficeLifeContent } from "@/lib/office-life/content";
 import type { PersonId, Step } from "@/lib/office-life/story";
+import { CURRICULUM } from "@/lib/curriculum";
 import { simDomain } from "@/lib/simulation/profile";
 import { SIMULATION_DELIVERABLES, SIMULATION_WORK, stakeholderName, stakeholderRole, type Level } from "@/data/simulation-clients";
 
@@ -23,6 +24,14 @@ function replaceDeep<T>(value: T, swaps: Swap[]): T {
   if (typeof value === "string") return swapText(value, swaps) as T;
   if (Array.isArray(value)) return value.map((item) => replaceDeep(item, swaps)) as T;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceDeep(item, swaps)])) as T;
+  return value;
+}
+
+function mapStringsDeep<T>(value: T, map: (text: string) => string): T {
+  if (typeof value === "string") return map(value) as T;
+  if (Array.isArray(value)) return value.map((item) => mapStringsDeep(item, map)) as T;
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStringsDeep(item, map)])) as T;
   return value;
 }
 
@@ -90,8 +99,13 @@ function asStakeholder(content: OfficeLifeContent): OfficeLifeContent {
     typeof value === "string" ? replaceDeep(value, STAKEHOLDER) : Array.isArray(value) ? value.map(words) : value;
   const visit = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(visit);
-    if (value && typeof value === "object")
+    if (value && typeof value === "object") {
+      const item = value as Record<string, unknown>;
+      // Course language can use "client" as a technical term (for example,
+      // client-server architecture). Keep the imported curriculum verbatim.
+      if (typeof item.id === "string" && /^w\d+-curriculum-/.test(item.id)) return value;
       return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, TEXT_FIELDS.has(key) ? words(item) : visit(item)]));
+    }
     return value;
   };
   return { ...content, workdays: visit(content.workdays) as OfficeLifeContent["workdays"] };
@@ -126,13 +140,37 @@ function forTheCompany(content: OfficeLifeContent, slug: string, levelName: stri
     // A first name on its own only when nobody else on the team has it.
     ...(shared(content, firstName(old.name)) ? [] : ([[word(firstName(old.name)), firstName(name)]] as Swap[])),
   ];
-  const swapped = asStakeholder(replaceDeep(content, swaps));
+  // Company context should replace the project references we added around a
+  // lesson, but never rewrite course vocabulary (e.g. "client" in client/server)
+  // or the actual task's wording.
+  const level = CURRICULUM.find((item) => item.track === track)?.levels.find((item) => item.name === levelName);
+  const protectedTerms = [...new Set((level?.weeks ?? []).flatMap((week) => [
+    week.topic,
+    week.outcome,
+    ...week.tasks.flatMap((task) => [task.title, task.instructions]),
+  ]))].filter((term) => term.length > 3).sort((a, b) => b.length - a.length);
+  const markers = new Map<string, string>();
+  const marked = mapStringsDeep(content, (text) => {
+    let result = text;
+    protectedTerms.forEach((term, index) => {
+      const marker = `\u0001CURRICULUM_${index}\u0001`;
+      if (result.includes(term)) {
+        markers.set(marker, term);
+        result = result.replaceAll(term, marker);
+      }
+    });
+    return result;
+  });
+  const swapped = asStakeholder(replaceDeep(marked, swaps));
+  const restored = mapStringsDeep(swapped, (text) =>
+    [...markers].reduce((result, [marker, term]) => result.replaceAll(marker, term), text),
+  );
   return {
-    ...swapped,
+    ...restored,
     clientCompany: work.team,
     clientBusiness: business,
     project,
-    cast: { ...swapped.cast, client: { ...old, name, role, email } },
+    cast: { ...restored.cast, client: { ...old, name, role, email } },
   };
 }
 

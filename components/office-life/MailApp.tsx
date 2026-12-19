@@ -18,6 +18,8 @@ type Mail = {
   cc: PersonId[];
   subject: string;
   body: string;
+  resourceHref?: string | null;
+  resourceTitle?: string | null;
   at: string | null;
   unread: boolean;
   /** An email the intern must open to move on. */
@@ -38,6 +40,8 @@ function mailbox(day: DayData): Mail[] {
         cc: [],
         subject: step.subject,
         body: step.body,
+        resourceHref: step.resourceHref,
+        resourceTitle: step.resourceTitle,
         at: step.at ?? day.clockedInAt,
         unread: !step.done,
         readStep: step.available ? step.id : undefined,
@@ -244,6 +248,7 @@ export default function MailApp({
               <span className="text-[12px] text-[#5F6368]">{timeLabel(open.at)}</span>
             </div>
             <p className="mt-5 whitespace-pre-line text-[14px] leading-6">{open.body}</p>
+            {open.resourceHref && <a href={open.resourceHref} className="mt-4 inline-flex rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">Watch supporting video: {open.resourceTitle ?? "Open Resource Library"}</a>}
             {open.from !== "you" && emailStep && emailStep.to.includes(open.from.id) && (
               <button
                 type="button"

@@ -10,8 +10,10 @@ import { lessonVideoSrc } from "@/lib/video-embed";
 
 export default async function InternResourcePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ moduleId?: string; lessonId?: string }>;
 }) {
   // Signed out: the login page; second sign-in step owed: the MFA page.
   const userId = await requireRouteAccess();
@@ -24,6 +26,7 @@ export default async function InternResourcePage({
   // direct link can't be used to read it.
   const resource = await getResourceForIntern(userId, (await params).slug);
   if (!resource) notFound();
+  const selected = await searchParams;
 
   const progress = await resourceProgress(userId, resource);
   const data: LearnCourseData = {
@@ -75,6 +78,8 @@ export default async function InternResourcePage({
         itemLabel="Resource"
         backHref="/internship/dashboard/resources"
         lessonsApiPath={`/api/internship/resources/${resource.slug}/lessons`}
+        initialModuleId={selected.moduleId}
+        initialLessonId={selected.lessonId}
       />
     </InternshipShell>
   );
