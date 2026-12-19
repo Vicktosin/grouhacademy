@@ -17,7 +17,6 @@ import { OFFICE_ACTIVITY_EVENT } from "@/lib/notify/client";
 // every minute, so it always points at the next thing to do.
 
 const REFRESH_EVENT = "sabirole:guide-refresh";
-const COLLAPSED_KEY = "sabirole.guide.collapsed";
 /** The desk (OfficeLifeDesk) listens for this to open a workday step. */
 export const DESK_FOCUS_EVENT = "sabirole:desk-focus";
 const POLL_MS = 60_000;
@@ -40,15 +39,10 @@ let lastGuide: Guide | null = null;
 export default function GuideBanner() {
   const pathname = usePathname();
   const [guide, setGuide] = useState<Guide | null>(lastGuide);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [showHow, setShowHow] = useState(false);
   // A moment of highlight when the next step changes, so the change is noticed.
   const [fresh, setFresh] = useState(false);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved preference once, after hydration
-    setCollapsed(window.sessionStorage.getItem(COLLAPSED_KEY) === "1");
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,9 +89,7 @@ export default function GuideBanner() {
   if (!guide) return null;
 
   const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    window.sessionStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
+    setCollapsed(!collapsed);
   };
   const here = (href: string) => href.split("?")[0] === pathname && !href.includes("?");
   // Already at this workday's desk: open the step there instead of reloading the page.
@@ -110,7 +102,7 @@ export default function GuideBanner() {
   };
 
   return (
-    <section aria-label={`${GUIDE_NAME}, your guide`} aria-live="polite" className={`sticky top-0 z-30 mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1C1D52] to-[#28307a] text-white shadow-[0_10px_28px_rgba(28,29,82,0.18)] transition-shadow duration-500 ${fresh ? "ring-4 ring-[#5FBB46]/70" : ""}`}>
+    <section aria-label={`${GUIDE_NAME}, your guide`} aria-live="polite" className={`mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1C1D52] to-[#28307a] text-white shadow-[0_10px_28px_rgba(28,29,82,0.18)] transition-shadow duration-500 ${fresh ? "ring-4 ring-[#5FBB46]/70" : ""}`}>
       <div className="flex items-start gap-3 p-3 sm:p-4">
         <SabiAvatar className={`${collapsed ? "h-9 w-9" : "h-12 w-12 sm:h-14 sm:w-14"} shrink-0 rounded-full ring-2 ring-white/15`} />
         <div className="min-w-0 flex-1">
@@ -158,7 +150,9 @@ export default function GuideBanner() {
               )}
             </>
           )}
-          <nav aria-label="Internship learning flow" className={`${collapsed ? "mt-2" : "mt-3"} -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1`}>
+          {!collapsed && <nav aria-label="Internship learning flow" className="mt-4 border-t border-white/15 pt-3">
+            <p className="mb-2 text-[9px] font-bold uppercase tracking-wider text-white/55">Move between your work</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {LEARNING_FLOW.map((item) => {
               const active = item.route !== null && (pathname === item.route || pathname.startsWith(`${item.route}/`));
               return (
@@ -166,24 +160,34 @@ export default function GuideBanner() {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition sm:text-[11px] ${active ? "border-[#9be28a] bg-white/15 text-[#c9f3bd]" : "border-white/15 text-white/75 hover:bg-white/10 hover:text-white"}`}
+                  className={`flex min-h-10 items-center justify-center rounded-lg border px-2 py-2 text-center text-[11px] font-bold leading-4 transition ${active ? "border-[#9be28a] bg-white/15 text-[#c9f3bd]" : "border-white/15 text-white/80 hover:bg-white/10 hover:text-white"}`}
                 >
                   {item.label}
                 </Link>
               );
             })}
-          </nav>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          {collapsed && guide.action && !here(guide.action.href) && (
-            <Link href={guide.action.href} onClick={goTo} className="inline-flex items-center gap-1 rounded-lg bg-[#5FBB46] px-3 py-1.5 text-xs font-bold text-[#14204f]">
-              Go <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            </div>
+          </nav>}
+          {collapsed && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {guide.action && !here(guide.action.href) && (
+                <Link href={guide.action.href} onClick={goTo} className="inline-flex min-h-9 max-w-[65%] items-center gap-1 rounded-lg bg-[#5FBB46] px-3 py-2 text-xs font-bold text-[#14204f]">
+                  <span className="truncate">{guide.action.label}</span> <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </Link>
+              )}
+              <button type="button" onClick={toggle} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs font-bold text-white/90 transition hover:bg-white/10" aria-expanded="false">
+                See guidance <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           )}
-          <button type="button" onClick={toggle} className="rounded-full p-1 text-white/60 transition hover:bg-white/10 hover:text-white" aria-expanded={!collapsed} aria-label={collapsed ? `Show ${GUIDE_NAME}'s guidance` : `Shrink ${GUIDE_NAME}'s guidance`}>
-            <ChevronDown className={`h-4 w-4 transition ${collapsed ? "" : "rotate-180"}`} aria-hidden="true" />
-          </button>
         </div>
+        {!collapsed && (
+          <div className="flex shrink-0 items-start">
+            <button type="button" onClick={toggle} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/20 px-2.5 py-1.5 text-xs font-bold text-white/90 transition hover:bg-white/10" aria-expanded="true">
+              Show less <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
