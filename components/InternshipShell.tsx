@@ -106,7 +106,7 @@ export default function InternshipShell({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col overflow-hidden bg-[#F0F7FF]">
+    <div className="relative min-h-dvh overflow-x-clip bg-[#F0F7FF]">
       <PreviewBanner />
       <header className="z-30 w-full shrink-0 bg-[#F0F7FF] px-3 py-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
@@ -148,11 +148,11 @@ export default function InternshipShell({
         )}
       </header>
 
-      <div className="flex min-h-0 flex-1 gap-5 overflow-hidden px-3 pb-3 sm:px-5 lg:gap-6 lg:px-6">
-        <aside className="hidden h-full w-[248px] shrink-0 md:flex">
+      <div className="flex items-start gap-5 px-3 pb-3 sm:px-5 lg:gap-6 lg:px-6">
+        <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[248px] shrink-0 self-start md:flex">
           <InternshipSidebar />
         </aside>
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-2">
+        <main className="min-w-0 flex-1 overflow-x-clip py-2">
           {/* Sabi, the guide: what to do now, on every page. */}
           {status?.acceptanceFeePaid && !showPaywall && <GuideBanner />}
           {status?.acceptanceFeePaid && !showPaywall && <OfficeNotifier />}

@@ -168,26 +168,24 @@ export default function GuideBanner() {
             })}
             </div>
           </nav>}
+          {!collapsed && (
+            <button type="button" onClick={toggle} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-3 py-2.5 text-sm font-bold text-white/90 transition hover:bg-white/10" aria-expanded="true">
+              Hide guidance <ChevronDown className="h-4 w-4 rotate-180" aria-hidden="true" />
+            </button>
+          )}
           {collapsed && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {guide.action && !here(guide.action.href) && (
-                <Link href={guide.action.href} onClick={goTo} className="inline-flex min-h-9 max-w-[65%] items-center gap-1 rounded-lg bg-[#5FBB46] px-3 py-2 text-xs font-bold text-[#14204f]">
-                  <span className="truncate">{guide.action.label}</span> <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Link href={guide.action.href} onClick={goTo} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#5FBB46] px-3 py-2.5 text-center text-sm font-bold text-[#14204f]">
+                  <span>{guide.action.label}</span> <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </Link>
               )}
-              <button type="button" onClick={toggle} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs font-bold text-white/90 transition hover:bg-white/10" aria-expanded="false">
-                See guidance <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <button type="button" onClick={toggle} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-white/15" aria-expanded="false">
+                See full guidance &amp; links <ChevronDown className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}
         </div>
-        {!collapsed && (
-          <div className="flex shrink-0 items-start">
-            <button type="button" onClick={toggle} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/20 px-2.5 py-1.5 text-xs font-bold text-white/90 transition hover:bg-white/10" aria-expanded="true">
-              Show less <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );
