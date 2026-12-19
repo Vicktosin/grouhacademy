@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { sendGAEvent } from "@next/third-parties/google";
 import CommunityInvite from "@/components/CommunityInvite";
+import InternshipIntroVideoCard from "@/components/InternshipIntroVideoCard";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 
 type Result = {
@@ -190,6 +191,8 @@ export default function InternshipPaymentPage() {
           </button>
         </div>
       </div>
+
+      <InternshipIntroVideoCard />
 
       <CommunityInvite
         location="payment_page"

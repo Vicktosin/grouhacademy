@@ -105,8 +105,9 @@ export default function TasksPage() {
         <section className="rounded-2xl bg-[#5FBB46] px-6 py-6 text-[#14204f] shadow-[0_12px_28px_rgba(95,187,70,0.18)] sm:px-8 sm:py-7">
           <h1 className="text-3xl font-bold tracking-tight">My Tasks</h1>
           <p className="mt-2 text-xs text-[#14204f]/75">
-            Work from the top down. Each week has a main task, a Practice Lab and
-            a workday in My Office.{" "}
+            Work from the top down: start with the core assignment, get your
+            manager&apos;s direction in My Office, use the Resource Library to
+            learn what you need, then practise in the Practice Lab.{" "}
             {data?.selfPaced
               ? "You're learning at your own pace: finish a week to open the next."
               : "Group tasks are submitted once by your group leader."}
@@ -502,6 +503,16 @@ function TaskCard({
             <p className="text-xs italic text-slate-400">
               No instructions were added for this task.
             </p>
+          )}
+
+          {!task.labScenarioId && task.officeLifeDay === null && (
+            <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-slate-700">
+              <p className="font-semibold text-[#1C1D52]">Need a lesson before you continue?</p>
+              <p className="mt-1">Open your track&apos;s Resource Library for supporting videos and guides, then return here to apply what you learned.</p>
+              <a href="/internship/dashboard/resources" className="mt-2 inline-flex items-center gap-1 font-bold text-blue-700">
+                Find a resource <ArrowRight className="h-3 w-3" />
+              </a>
+            </div>
           )}
 
           {task.kind === "GROUP" && group && <GroupStatus task={task} />}

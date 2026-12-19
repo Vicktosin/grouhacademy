@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import CommunityInvite from "@/components/CommunityInvite";
+import InternshipIntroVideoCard from "@/components/InternshipIntroVideoCard";
 
 type Result = {
   programName: string;
@@ -70,8 +71,7 @@ export default function AssessmentResultsPage() {
     );
   }
 
-  // Kept short on purpose: both choices (pay, or join the community) must show
-  // on a small phone without scrolling.
+  // Keep the payment, video and community options compact on small screens.
   return (
     <main className="min-h-[calc(100dvh-4.5rem)] bg-[#F0F7FF] px-4 pb-4 sm:px-8 sm:pt-4">
       <div className="mx-auto flex max-w-xl flex-col gap-3 sm:gap-4">
@@ -128,6 +128,7 @@ export default function AssessmentResultsPage() {
                 Complete payment <ArrowRight className="h-4 w-4" />
               </button>
             </section>
+            <InternshipIntroVideoCard />
             <CommunityInvite
               compact
               location="results_page"

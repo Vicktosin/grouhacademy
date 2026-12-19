@@ -17,7 +17,7 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Payments",
     tagline: "Payments infrastructure that helps African businesses get paid online and in person.",
     accentColor: "#0F4C5C",
-    sourceUrls: ["https://paystack.com/careers", "https://paystack.com/docs"],
+    sourceUrls: ["https://paystack.com/careers", "https://paystack.com/docs", "https://paystack.com/storefront", "https://paystack.com/terminal/"],
     profile: {
       description: "A payments company that lets businesses of every size accept money by card, bank transfer, USSD and mobile money, with tools for developers and non-developers alike.",
       products: ["Checkout", "Payment Links", "Payment Pages", "Dashboard", "Transfers and payouts", "Developer APIs and SDKs", "Invoices", "Storefront"],
@@ -82,7 +82,7 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Cross-border payments",
     tagline: "Payments across Africa and the world: collections, payouts and transfers for businesses.",
     accentColor: "#7A3E12",
-    sourceUrls: ["https://flutterwave.com/careers", "https://developer.flutterwave.com"],
+    sourceUrls: ["https://flutterwave.com/careers", "https://flutterwave.com/us/", "https://developer.flutterwave.com/docs", "https://developer.flutterwave.com/docs/payout-outflow/introduction"],
     profile: {
       description: "A pan-African payments company that helps businesses collect and send money across countries and currencies, with APIs used by thousands of merchants.",
       products: ["Collections", "Payouts", "Cross-border transfers", "Merchant dashboard", "Payment APIs", "Virtual accounts"],
@@ -146,10 +146,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Business banking",
     tagline: "Banking, payments and POS for businesses, from market traders to growing companies.",
     accentColor: "#1F3A93",
-    sourceUrls: ["https://moniepoint.com/careers"],
+    sourceUrls: ["https://moniepoint.com/careers", "https://moniepoint.com/payments", "https://moniepoint.com/ng/business", "https://moniepoint.com/business-management", "https://docs.pos.moniepoint.com/"],
     profile: {
       description: "A financial services company giving businesses accounts, POS terminals, transfers and credit, supported by a large network of agents and sales staff across Nigeria.",
-      products: ["POS terminals", "Business accounts", "Transfers", "Agent banking", "Business credit", "Mobile app"],
+      products: ["POS terminals and POS transfers", "Business accounts", "Business App", "Working-capital loans", "Expense cards", "Moniebook business management"],
       customers: ["market traders", "retail shop owners", "POS agents", "growing businesses", "field sales staff"],
       teams: ["Merchant Operations", "Engineering", "Sales Network", "Customer Engagement", "Marketing Technology", "Risk"],
       tools: {
@@ -209,10 +209,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Banking",
     tagline: "A major Nigerian bank serving everyday customers and businesses across many channels.",
     accentColor: "#8C2F1B",
-    sourceUrls: ["https://www.gtbank.com"],
+    sourceUrls: ["https://www.gtcoplc.com/who-we-are/our-transition", "https://www.gtcoplc.com/what-we-think/in-the-news/gtbank-launches-737-app-reinforcing-its-commitment-to-youth-centred-digital-banking", "https://737.gtbank.com/features"],
     profile: {
       description: "A large, regulated Nigerian bank whose customers bank through branches, the mobile app, internet banking and USSD codes on basic phones.",
-      products: ["Mobile banking app", "USSD banking", "Internet banking", "Cards", "Savings and loans", "Business accounts"],
+      products: ["737 App", "*737# USSD banking", "GTWorld", "Internet banking", "Cards", "QuickCredit", "Business accounts"],
       customers: ["everyday bank customers", "customers with basic phones", "elderly customers", "small business owners", "corporate clients"],
       teams: ["Digital Banking", "Customer Experience", "Compliance", "Marketing", "IT Operations", "Fraud Desk"],
       tools: {
@@ -272,7 +272,7 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "E-commerce",
     tagline: "A pan-African online marketplace connecting sellers and buyers, with its own delivery and payments.",
     accentColor: "#5B2A86",
-    sourceUrls: ["https://group.jumia.com/careers"],
+    sourceUrls: ["https://group.jumia.com/careers", "https://www.jumia.com.ng/mlp-black-friday/", "https://business-pay.jumia.com.ng/", "https://group.jumia.com/"],
     profile: {
       description: "An online marketplace where thousands of sellers list products for buyers across Nigeria, supported by logistics, payments and frequent sales campaigns.",
       products: ["Marketplace", "Seller Center", "Flash sales and campaigns", "Delivery and pickup stations", "Mobile app", "Payments"],
@@ -336,10 +336,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "On-demand delivery",
     tagline: "Food, grocery and pharmacy delivery in Nigerian cities, fast.",
     accentColor: "#1E6B3A",
-    sourceUrls: ["https://chowdeck.com"],
+    sourceUrls: ["https://chowdeck.com/vendors", "https://chowdeck.com/relay", "https://help.chowdeck.com/en/articles/16829428-how-can-i-join-chowdeck-as-a-rider", "https://chowdeck.com/terms"],
     profile: {
       description: "An on-demand delivery company bringing food, groceries and pharmacy items to customers in Nigerian cities, with a network of vendors, riders and operations agents.",
-      products: ["Customer app", "Vendor app and dashboard", "Rider app", "Grocery and pharmacy delivery", "Promotions"],
+      products: ["Chowdeck customer app", "Vendor App", "Rider App", "Relay by Chowdeck", "Relay for Business", "Food, grocery and pharmacy delivery"],
       customers: ["hungry customers", "restaurants and vendors", "riders", "operations agents"],
       teams: ["City Operations", "Vendor Onboarding", "Rider Operations", "Customer Support", "Growth", "Engineering", "Data"],
       tools: {
@@ -399,10 +399,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Social technology",
     tagline: "Apps that billions of people use to connect, share and do business.",
     accentColor: "#2E4057",
-    sourceUrls: ["https://www.metacareers.com"],
+    sourceUrls: ["https://www.metacareers.com", "https://developers.meta.com/resources/", "https://about.fb.com/news/2025/07/centralized-campaigns-ai-support-businesses-whatsapp/", "https://ai.meta.com/meta-business-agent/platform/"],
     profile: {
       description: "A technology company building social and messaging apps used by billions of people, and tools that help businesses reach customers on them.",
-      products: ["Feed", "Messaging", "Business tools", "Ads products", "Creator tools", "Integrity and safety systems"],
+      products: ["Facebook and Instagram", "WhatsApp Business Platform", "Meta Business Suite", "Meta Ads Manager", "Creator tools", "Integrity and safety systems"],
       customers: ["people using the apps", "small businesses", "advertisers", "creators", "developers"],
       teams: ["Product Engineering", "Integrity", "Privacy", "Security", "Data Science", "Marketing Science"],
       tools: {
@@ -462,10 +462,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Search, ads and cloud",
     tagline: "Search, ads, cloud and AI products used around the world.",
     accentColor: "#355E3B",
-    sourceUrls: ["https://www.google.com/about/careers/applications/"],
+    sourceUrls: ["https://www.google.com/about/careers/applications/", "https://about.google/products/", "https://support.google.com/business/answer/7039811", "https://support.google.com/business/answer/13763036"],
     profile: {
       description: "A technology company behind search, advertising, cloud and AI products, known for analytical rigour, large-scale systems and clear technical writing.",
-      products: ["Search", "Ads", "Cloud", "Analytics", "Workspace", "AI products"],
+      products: ["Google Search", "Google Ads", "Google Business Profile", "Google Workspace", "YouTube", "Gemini", "Google Cloud"],
       customers: ["people searching", "advertisers", "cloud customers", "developers", "partners"],
       teams: ["Engineering", "Ads Measurement", "Data Analytics", "Cloud", "Marketing", "Technical Writing"],
       tools: {
@@ -525,10 +525,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "CRM software",
     tagline: "Customer relationship management and marketing platforms for businesses.",
     accentColor: "#3B5B7A",
-    sourceUrls: ["https://careers.salesforce.com"],
+    sourceUrls: ["https://careers.salesforce.com", "https://help.salesforce.com/s/articleView?id=sf.service_cloud.htm&language=en_US", "https://trailhead.salesforce.com/content/learn/modules/service-cloud-platform-quick-look/"],
     profile: {
       description: "A software company whose CRM and marketing platforms help businesses manage customers, sales, service and marketing journeys.",
-      products: ["Sales CRM", "Service platform", "Marketing journeys", "Commerce", "Analytics", "Automation tools"],
+      products: ["Sales Cloud", "Agentforce Service (formerly Service Cloud)", "Marketing Cloud", "Commerce Cloud", "Data 360", "Slack", "Trailhead"],
       customers: ["business customers", "admins", "sales teams", "marketers", "service agents"],
       teams: ["Customer Success", "Solutions Engineering", "Marketing Cloud", "Admin and Implementation", "Product"],
       tools: {
@@ -587,10 +587,10 @@ export const SIMULATION_COMPANIES: CompanySeed[] = [
     sector: "Cloud, AI and productivity",
     tagline: "Cloud, AI, productivity and security software for people and organisations.",
     accentColor: "#4A4E69",
-    sourceUrls: ["https://careers.microsoft.com"],
+    sourceUrls: ["https://careers.microsoft.com", "https://learn.microsoft.com/startups/microsoft-for-startups/overview", "https://www.microsoft.com/en-us/microsoft-teams/small-medium-business", "https://www.microsoft.com/microsoft-365/business"],
     profile: {
       description: "A technology company building cloud and AI platforms, productivity software and security products, often delivered with customer-facing technical consulting.",
-      products: ["Azure cloud", "AI services", "Microsoft 365", "Power BI", "Security products", "Developer tools"],
+      products: ["Microsoft Azure", "Microsoft 365", "Microsoft Teams", "Microsoft Copilot", "Power BI", "Microsoft for Startups", "Security products"],
       customers: ["enterprise customers", "small businesses", "developers", "IT admins", "public sector"],
       teams: ["Cloud Solutions", "Customer Success", "Security", "Productivity", "Accessibility", "Marketing"],
       tools: {

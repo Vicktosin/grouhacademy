@@ -3,12 +3,9 @@ import type { PersonId, Step } from "@/lib/office-life/story";
 import { simDomain } from "@/lib/simulation/profile";
 import { SIMULATION_DELIVERABLES, SIMULATION_WORK, stakeholderName, stakeholderRole, type Level } from "@/data/simulation-clients";
 
-// Office Life for a learner hired into a Company Simulation: the same
-// workdays, at their company instead of the content's own company name and
-// email domain (the default "Brightwave Digital", or whatever an admin set).
-// The intern is staff: the work is on the company's own products, for the
-// team that owns them (data/simulation-clients), instead of for Office
-// Life's practice client, and the company's own people run the hiring.
+// Office Life for Company Simulation uses public product context from the
+// selected company. Team labels and people are fictional simulation details,
+// not claims about the company's internal organization.
 
 type Swap = [from: string | RegExp, to: string];
 

@@ -21,6 +21,13 @@ const COLLAPSED_KEY = "sabirole.guide.collapsed";
 /** The desk (OfficeLifeDesk) listens for this to open a workday step. */
 export const DESK_FOCUS_EVENT = "sabirole:desk-focus";
 const POLL_MS = 60_000;
+const LEARNING_FLOW = [
+  { label: "My Office & meetings", href: "/internship/dashboard/office", route: "/internship/dashboard/office" },
+  { label: "Tasks", href: "/internship/dashboard/tasks", route: "/internship/dashboard/tasks" },
+  { label: "Project board", href: "/internship/dashboard/office?tab=board", route: null },
+  { label: "Resources", href: "/internship/dashboard/resources", route: "/internship/dashboard/resources" },
+  { label: "Practice Lab", href: "/internship/dashboard/lab", route: "/internship/dashboard/lab" },
+];
 
 /** Ask every guide banner on the page to fetch the next step again. */
 export function refreshGuide() {
@@ -103,7 +110,7 @@ export default function GuideBanner() {
   };
 
   return (
-    <section aria-label={`${GUIDE_NAME}, your guide`} aria-live="polite" className={`mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1C1D52] to-[#28307a] text-white shadow-[0_10px_28px_rgba(28,29,82,0.18)] transition-shadow duration-500 ${fresh ? "ring-4 ring-[#5FBB46]/70" : ""}`}>
+    <section aria-label={`${GUIDE_NAME}, your guide`} aria-live="polite" className={`sticky top-0 z-30 mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1C1D52] to-[#28307a] text-white shadow-[0_10px_28px_rgba(28,29,82,0.18)] transition-shadow duration-500 ${fresh ? "ring-4 ring-[#5FBB46]/70" : ""}`}>
       <div className="flex items-start gap-3 p-3 sm:p-4">
         <SabiAvatar className={`${collapsed ? "h-9 w-9" : "h-12 w-12 sm:h-14 sm:w-14"} shrink-0 rounded-full ring-2 ring-white/15`} />
         <div className="min-w-0 flex-1">
@@ -151,6 +158,21 @@ export default function GuideBanner() {
               )}
             </>
           )}
+          <nav aria-label="Internship learning flow" className={`${collapsed ? "mt-2" : "mt-3"} -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1`}>
+            {LEARNING_FLOW.map((item) => {
+              const active = item.route !== null && (pathname === item.route || pathname.startsWith(`${item.route}/`));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition sm:text-[11px] ${active ? "border-[#9be28a] bg-white/15 text-[#c9f3bd]" : "border-white/15 text-white/75 hover:bg-white/10 hover:text-white"}`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           {collapsed && guide.action && !here(guide.action.href) && (

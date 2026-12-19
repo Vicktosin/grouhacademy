@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CACHE_MS, cachedJson } from "@/lib/client-cache";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type Banner = {
   id: string;
@@ -17,6 +18,34 @@ export type Banner = {
 
 const SLIDE_MS = 6000;
 const SWIPE_PX = 40;
+const ACTIVE_TIME_BEFORE_AD_MS = 140 * 60_000;
+const AD_VISIBLE_MS = 5 * 60_000;
+const AD_REST_MS = 60 * 60_000;
+const ACTIVE_GRACE_MS = 5 * 60_000;
+const USAGE_TICK_MS = 1000;
+
+type BannerCycle = { activeMs: number; showingUntil: number | null; nextShowAt: number | null };
+
+function readCycle(key: string): BannerCycle {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<BannerCycle> | null;
+    return {
+      activeMs: Number.isFinite(value?.activeMs) ? Math.max(0, Number(value?.activeMs)) : 0,
+      showingUntil: Number.isFinite(value?.showingUntil) ? Number(value?.showingUntil) : null,
+      nextShowAt: Number.isFinite(value?.nextShowAt) ? Number(value?.nextShowAt) : null,
+    };
+  } catch {
+    return { activeMs: 0, showingUntil: null, nextShowAt: null };
+  }
+}
+
+function advanceCycle(cycle: BannerCycle, now: number): BannerCycle {
+  if (cycle.activeMs < ACTIVE_TIME_BEFORE_AD_MS) return { ...cycle, showingUntil: null };
+  if (cycle.showingUntil && now < cycle.showingUntil) return cycle;
+  if (cycle.nextShowAt && now < cycle.nextShowAt) return { ...cycle, showingUntil: null };
+  const showingUntil = now + AD_VISIBLE_MS;
+  return { ...cycle, showingUntil, nextShowAt: showingUntil + AD_REST_MS };
+}
 
 /** One banner image, using the phone image on small screens when set. */
 export function BannerSlide({ banner }: { banner: Banner }) {
@@ -72,6 +101,8 @@ export function BannerSlide({ banner }: { banner: Banner }) {
  */
 export default function DashboardBanner() {
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [eligibleFor, setEligibleFor] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -83,14 +114,67 @@ export default function DashboardBanner() {
     );
   }, []);
 
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    let active = true;
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) setUserId(session?.user.id ?? null);
+    });
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setUserId(data.user?.id ?? null);
+    });
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setEligibleFor(null);
+      return;
+    }
+    const key = `sabirole.dashboard-banner-cycle.${userId}`;
+    let cycle = readCycle(key);
+    let lastTick = Date.now();
+    let lastActivity = lastTick;
+    let disposed = false;
+    const activity = () => { lastActivity = Date.now(); };
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((event) => window.addEventListener(event, activity, { passive: true }));
+
+    const persist = () => {
+      if (disposed) return;
+      const now = Date.now();
+      const elapsed = Math.min(now - lastTick, 5000);
+      lastTick = now;
+      if (document.visibilityState === "visible" && now - lastActivity < ACTIVE_GRACE_MS)
+        cycle = { ...cycle, activeMs: cycle.activeMs + elapsed };
+      cycle = advanceCycle(cycle, now);
+      try { localStorage.setItem(key, JSON.stringify(cycle)); } catch { /* Storage may be unavailable; keep this tab working. */ }
+      setEligibleFor(cycle.showingUntil && now < cycle.showingUntil ? userId : null);
+    };
+
+    persist();
+    const timer = window.setInterval(persist, USAGE_TICK_MS);
+    const visibility = () => { lastTick = Date.now(); activity(); persist(); };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      events.forEach((event) => window.removeEventListener(event, activity));
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [userId]);
+
   const count = banners.length;
   useEffect(() => {
-    if (count < 2 || paused) return;
+    if (count < 2 || paused || eligibleFor !== userId) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
     return () => clearInterval(id);
-  }, [count, paused]);
+  }, [count, paused, eligibleFor, userId]);
 
-  if (count === 0) return null;
+  if (count === 0 || eligibleFor !== userId) return null;
   const current = index % count;
 
   return (

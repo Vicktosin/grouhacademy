@@ -222,7 +222,7 @@ test("the work is for the company itself: its own product, asked for by its own 
         assert.ok(out.project.endsWith(`for ${work.product}`), `${label}: ${out.project}`);
         assert.equal(out.cast.client.role, `${stakeholderRole(track)}, ${work.team}`, label);
         assert.ok(out.cast.client.email.endsWith(`@${seed.slug}.sim.sabirole.com`), `${label}: ${out.cast.client.email}`);
-        assert.match(out.clientCompany, /'s .+ team$/, `${label}: one of the company's teams`);
+        assert.match(out.clientCompany, /team$/, `${label}: simulated team label`);
         const text = JSON.stringify(out);
         const oldFirst = content.cast.client.name.replace(/^Dr /, "").split(" ")[0];
         const newFirst = out.cast.client.name.split(" ")[0];
@@ -240,6 +240,17 @@ test("the work is for the company itself: its own product, asked for by its own 
           if (step.kind === "meeting") assert.ok(!step.participants.includes("client"), `${label} ${step.id}`);
         }
       }
+});
+
+test("unfinished Company Simulation workdays refresh old saved copy; completed days stay historical", async () => {
+  const { currentWorkdayForContent } = await import("../lib/office-life/server");
+  const content = rethemeOfficeLife(defaultOfficeLifeContent("Front-End Development", "Beginner"), {
+    slug: "chowdeck", name: "Chowdeck", tagline: "Delivery for everyone.",
+  }, "Beginner", "Front-End Development");
+  const current = content.workdays[0];
+  const stale = { ...current, title: "A day at Lagos Lens Studio" };
+  assert.equal(currentWorkdayForContent(content, current, stale), current);
+  assert.equal(currentWorkdayForContent(content, current, stale, new Date("2026-01-01")).title, stale.title);
 });
 
 test("interview first: workday 1 opens with the company interview, unless it already has one", async () => {

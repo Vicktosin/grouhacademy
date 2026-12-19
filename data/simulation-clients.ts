@@ -1,11 +1,7 @@
-// What an intern works on at each simulation company: the company's own
-// products, for the team inside the company that owns them. The intern is
-// staff, so a social media intern at Moniepoint makes content for Moniepoint
-// (its POS terminal, its banking app), a developer builds for a Moniepoint
-// product, a security intern protects it. Each level moves to a bigger piece
-// of the business; at the senior levels the work involves a partner in the
-// company's own industry. Products are the real ones (public product pages);
-// the people and partners are made up.
+// Public product names and descriptions are grounded in company product
+// pages. Team labels, people, scenarios and partner organisations are
+// simulation-only; they do not claim to reproduce an internal org chart or
+// real client roster. Each level increases the scope of the intern's work.
 //
 // Used by lib/simulation/office-life (rethemeOfficeLife) in place of Office
 // Life's practice clients, so the workdays, the mail and the portfolio piece
@@ -43,17 +39,17 @@ export const SIMULATION_WORK: Record<string, Record<Level, CompanyWork>> = {
   },
   moniepoint: {
     Beginner: w("Moniepoint's POS team", "the Moniepoint POS terminal", "the card machine shops and market traders take payments on"),
-    Novice: w("Moniepoint's Personal Banking team", "Moniepoint Personal Banking", "the everyday banking app"),
-    Intermediate: w("Moniepoint's Business Banking team", "Moniepoint business accounts", "accounts, transfers and invoicing for small businesses"),
-    Advanced: w("Moniepoint's Credit team", "Moniepoint business loans", "loans for retailers and POS agents"),
-    Professional: w("Moniepoint's Agent Network team", "the Moniepoint agent network", "growing into new states", "a regional distributor that recruits and supports new agents"),
+    Novice: w("Moniepoint Business App team", "the Moniepoint Business App", "business banking, POS management and transaction support for merchants"),
+    Intermediate: w("Moniepoint Business Banking team", "Moniepoint business accounts", "business accounts that receive payments and help merchants manage cash flow"),
+    Advanced: w("Moniepoint Credit team", "Moniepoint working-capital loans", "credit that helps business owners finance inventory and growth"),
+    Professional: w("Moniepoint Business Management team", "Moniepoint business management tools", "expense cards, bookkeeping, payroll and other operating tools", "a multi-location retailer consolidating its business operations"),
   },
   gtbank: {
-    Beginner: w("GTBank's USSD Banking team", "GTBank *737#", "banking on any phone without data"),
+    Beginner: w("GTBank 737 Digital Banking team", "GTBank *737# and the 737 App", "mobile banking for customers using feature phones and smartphones"),
     Novice: w("GTBank's Digital Channels team", "GTWorld", "the GTBank mobile app"),
-    Intermediate: w("GTBank's SME Banking team", "the GTBank SME Market Hub", "where small businesses sell online"),
+    Intermediate: w("GTBank SME Banking team", "GTBank SME banking services", "banking and digital tools for small and medium-sized businesses"),
     Advanced: w("GTBank's Retail Lending team", "GTBank QuickCredit", "instant loans for salary earners and small businesses"),
-    Professional: w("GTCO's Corporate Banking team", "GTCO corporate banking", "payroll, collections and trade for large companies", "a large manufacturer moving its banking to GTCO"),
+    Professional: w("GTBank Corporate Banking team", "GTBank corporate banking", "payments, collections and banking services for large companies", "a large manufacturer reviewing its banking and collections"),
   },
   jumia: {
     Beginner: w("Jumia's Campaigns team", "Jumia Flash Sales", "the daily deals in the Jumia app"),
@@ -63,11 +59,11 @@ export const SIMULATION_WORK: Record<string, Record<Level, CompanyWork>> = {
     Professional: w("Jumia's Official Stores team", "Jumia official stores", "global brands selling directly on Jumia", "an international phone brand launching its official store on Jumia"),
   },
   chowdeck: {
-    Beginner: w("Chowdeck's Customer Growth team", "the Chowdeck app", "food delivery for students and young workers"),
-    Novice: w("Chowdeck's Relay team", "Chowdeck Relay", "same-day package delivery across the city"),
-    Intermediate: w("Chowdeck's Vendor team", "the Chowdeck vendor app", "what restaurants use to take and track orders"),
+    Beginner: w("Chowdeck Vendor team", "the Chowdeck vendor app", "how restaurants and other vendors manage menus, availability and incoming orders"),
+    Novice: w("Chowdeck Rider Operations team", "the Chowdeck Rider App", "rider onboarding, delivery workflows and order status updates"),
+    Intermediate: w("Chowdeck Relay team", "Relay by Chowdeck", "tracked, on-demand package deliveries for businesses and consumers"),
     Advanced: w("Chowdeck's Expansion team", "Chowdeck's new-city launch", "bringing customers, restaurants and riders on board in a new city"),
-    Professional: w("Chowdeck's Partnerships team", "Chowdeck Enterprise delivery", "delivery for large restaurant brands", "a restaurant chain with 20 outlets moving its deliveries to Chowdeck"),
+    Professional: w("Chowdeck Relay for Business team", "Relay's business delivery service", "delivery operations and tracking for businesses", "a restaurant chain with 20 outlets integrating on-demand delivery"),
   },
   meta: {
     Beginner: w("Meta's Instagram Creators team", "Instagram Reels", "short videos, here for Nigerian creators"),
@@ -84,9 +80,9 @@ export const SIMULATION_WORK: Record<string, Record<Level, CompanyWork>> = {
     Professional: w("Google Cloud's Financial Services team", "Google Cloud's banking solutions", "cloud services for African banks", "a bank moving its customer systems to Google Cloud"),
   },
   salesforce: {
-    Beginner: w("Salesforce's Trailhead team", "Trailhead", "Salesforce's free learning platform"),
+    Beginner: w("Salesforce Trailhead team", "Trailhead", "Salesforce's free learning platform"),
     Novice: w("Slack's Small Business team", "Slack", "messaging and workflows for growing teams"),
-    Intermediate: w("Salesforce's Service Cloud team", "Service Cloud", "the platform customer support teams work in"),
+    Intermediate: w("Salesforce Agentforce Service team", "Agentforce Service (formerly Service Cloud)", "the platform customer service teams use to manage cases and customer conversations"),
     Advanced: w("Salesforce's Agentforce team", "Agentforce", "Salesforce's AI agents"),
     Professional: w("Salesforce's Professional Services team", "a Salesforce enterprise roll-out", "bringing a large company onto Salesforce", "a telecoms company bringing its sales and service teams onto Salesforce"),
   },
@@ -94,7 +90,7 @@ export const SIMULATION_WORK: Record<string, Record<Level, CompanyWork>> = {
     Beginner: w("Microsoft's Education team", "Microsoft Teams for Education", "classes, homework and meetings for schools"),
     Novice: w("Microsoft's Small Business team", "Microsoft 365", "email, files and Office apps for small businesses"),
     Intermediate: w("Microsoft's Copilot team", "Microsoft Copilot", "the AI assistant in Word, Excel and Teams"),
-    Advanced: w("Microsoft's Azure for Startups team", "Azure for Startups", "cloud credits and tools for African start-ups"),
+    Advanced: w("Microsoft for Startups team", "Microsoft for Startups", "Azure credits, technical guidance and go-to-market support for start-ups"),
     Professional: w("Microsoft's Enterprise team", "an Azure and Copilot enterprise roll-out", "moving big organisations to the cloud and AI", "a regional health network moving patient systems to Azure"),
   },
 };

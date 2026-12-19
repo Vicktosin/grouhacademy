@@ -72,7 +72,7 @@ export function parseCompanyProfile(value: unknown): CompanyProfile | null {
 }
 
 export const DEFAULT_NOTICE =
-  "This is a Sabirole training simulation modelled on how {company} hires and works, from public information. It is not employment with {company}, and {company} has not endorsed it. You train the way they work, build evidence, then apply for real.";
+  "This is a SabiRole training simulation based on public information about {company}'s products and services. People, teams, assignments and events in the simulation are fictional, not descriptions of the company's internal operations. This is not employment with {company}, and {company} has not endorsed it.";
 
 export function noticeFor(company: { name: string; noticeText?: string | null }) {
   return (company.noticeText?.trim() || DEFAULT_NOTICE).replaceAll("{company}", company.name);

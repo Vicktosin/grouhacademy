@@ -10,10 +10,10 @@ type WeekTask = {
   officeLifeDay?: number | null;
 };
 
-/** A week's order: the main task, then Practice Lab, then Office Life. */
+/** A week's order: core assignment, manager workday, then Practice Lab. */
 function weekPart(task: WeekTask) {
-  if (task.officeLifeDay != null) return 2;
-  return task.labScenarioId ? 1 : 0;
+  if (task.officeLifeDay != null) return 1;
+  return task.labScenarioId ? 2 : 0;
 }
 
 /** Week by week, each in its own order (self-paced interns). */

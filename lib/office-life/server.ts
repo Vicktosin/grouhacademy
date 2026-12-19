@@ -87,6 +87,12 @@ const parseState = (value: unknown): DayState => {
   return { clockedInAt: state.clockedInAt, steps: state.steps ?? {}, workday: state.workday, cast: state.cast };
 };
 
+/** Active Company Simulation days use current company copy; completed days remain a record of what the intern did. */
+export function currentWorkdayForContent(content: OfficeLifeContent, workday: Workday, snapshot: Workday | null | undefined, completedAt?: Date | null) {
+  const companySimulation = content.company.domain.endsWith(".sim.sabirole.com");
+  return companySimulation && !completedAt ? workday : { ...workday, ...(snapshot ?? {}) };
+}
+
 async function contentFor(programId: string, levelId: string, track: string, levelName: string, intern: string, applicationId?: string): Promise<OfficeLifeContent> {
   const saved = await getPrisma().officeLifeContent.findUnique({ where: { programId_levelId: { programId, levelId } }, select: { content: true } });
   const content = parseOfficeLifeContent(saved?.content) ?? defaultOfficeLifeContent(track, levelName);
@@ -110,7 +116,12 @@ async function atSimulationCompany(content: OfficeLifeContent, applicationId: st
     if (!simulation) return content;
     if (!(await simulationEnabledFor(simulation.userId))) return content;
     const hiring = simulation.status === "CHOSEN" || simulation.status === "APPLIED";
-    return rethemeOfficeLife(hiring ? withInterviewFirst(content, track, levelName) : content, simulation.company, levelName, track);
+    // Saved Office Life plans predate the ten-company simulation and can
+    // contain their old fictional clients. Company Simulation uses the
+    // current track/level plan, then grounds it in the selected company's
+    // public products and scenarios.
+    const currentPlan = defaultOfficeLifeContent(track, levelName);
+    return rethemeOfficeLife(hiring ? withInterviewFirst(currentPlan, track, levelName) : currentPlan, simulation.company, levelName, track);
   } catch (error) {
     console.error("Office Life: company simulation unavailable", error);
     return content;
@@ -182,7 +193,7 @@ export async function officeLifeOverview(userId: string, preview: boolean) {
       ? workdaysFor(context.track, context.you).find((item) => item.day === defaultWorkday.day)
       : null;
     const snapshot = rowState.workday ?? legacyWorkday;
-    const workday = { ...defaultWorkday, ...(snapshot ?? {}) };
+    const workday = currentWorkdayForContent(content, defaultWorkday, snapshot, row?.completedAt);
     const { window, open } = availability(context, workday, preview);
     const state = parseState(row?.state);
     const done = workday.steps.filter((step) => state.steps[step.id]).length;
@@ -246,7 +257,7 @@ export async function officeLifeDay(userId: string, day: number, preview: boolea
     ? workdaysFor(context.track, context.you).find((item) => item.day === day)
     : null;
   const snapshot = state.workday ?? legacyWorkday;
-  const workday = defaultWorkday ? { ...defaultWorkday, ...(snapshot ?? {}) } : snapshot;
+  const workday = defaultWorkday ? currentWorkdayForContent(content, defaultWorkday, snapshot, row?.completedAt) : snapshot;
   if (!workday) return { error: "That workday doesn't exist.", status: 404 } as const;
   const { window, open } = availability(context, workday, preview);
   if (!open && !row?.completedAt)
@@ -258,7 +269,8 @@ export async function officeLifeDay(userId: string, day: number, preview: boolea
           : "Your office opens once you're placed in a cohort.",
       status: 403,
     } as const;
-  const cast = state.cast ?? (state.clockedInAt ? castFor(context.track) : castFromOfficeLifeContent(content));
+  const companySimulation = content.company.domain.endsWith(".sim.sabirole.com");
+  const cast = companySimulation && !row?.completedAt ? castFromOfficeLifeContent(content) : state.cast ?? (state.clockedInAt ? castFor(context.track) : castFromOfficeLifeContent(content));
   return {
     day: workday.day,
     title: workday.title,
@@ -308,10 +320,10 @@ export async function officeLifeAct(userId: string, day: number, preview: boolea
     ? workdaysFor(context.track, context.you).find((item) => item.day === day)
     : null;
   const snapshot = state.workday ?? legacyWorkday;
-  const workday = defaultWorkday ? { ...defaultWorkday, ...(snapshot ?? {}) } : snapshot;
+  const workday = defaultWorkday ? currentWorkdayForContent(content, defaultWorkday, snapshot) : snapshot;
   if (!workday) return { error: "That workday doesn't exist.", status: 404 } as const;
   if (!availability(context, workday, preview).open) return { error: "This workday isn't open yet.", status: 403 } as const;
-  const cast = state.cast ?? (state.clockedInAt ? castFor(context.track) : castFromOfficeLifeContent(content));
+  const cast = content.company.domain.endsWith(".sim.sabirole.com") ? castFromOfficeLifeContent(content) : state.cast ?? (state.clockedInAt ? castFor(context.track) : castFromOfficeLifeContent(content));
   const now = new Date().toISOString();
   // What to celebrate once it's saved: a first clock-in or a graded step.
   let clockedIn = false;
@@ -466,14 +478,14 @@ export async function officeLifeProgress(userId: string, preview: boolean) {
   const days = content.workdays.map((defaultWorkday) => {
     const row = byDay.get(defaultWorkday.day);
     const state = parseState(row?.state);
-    const workday = { ...defaultWorkday, ...(state.workday ?? {}) };
+    const workday = currentWorkdayForContent(content, defaultWorkday, state.workday, row?.completedAt);
     const { window, open } = availability(context, workday, preview);
     const next = workday.steps.find((step) => !state.steps[step.id]) ?? null;
     return { workday, state, open, window, next, score: row?.score ?? null, completedAt: row?.completedAt ?? null };
   });
   const current = days.find((day) => day.open && !day.completedAt) ?? null;
   const upcoming = days.find((day) => !day.open && !day.completedAt) ?? null;
-  const cast = current?.state.cast ?? castFromOfficeLifeContent(content);
+  const cast = castFromOfficeLifeContent(content);
   const nameOf = (id: PersonId) => cast[id]?.name ?? id;
   const feedback = days
     .flatMap(({ workday, state }) =>
