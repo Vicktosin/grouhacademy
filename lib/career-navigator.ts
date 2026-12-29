@@ -282,4 +282,4 @@ export function bearing(id: SkillId) {
   return (SKILL_IDS.indexOf(id) * 360) / SKILL_IDS.length;
 }
 
-export type NavigatorOffer = { slug: string; price: number };
+export type NavigatorOffer = { slug: string };

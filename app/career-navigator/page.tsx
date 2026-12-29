@@ -13,20 +13,20 @@ export const metadata: Metadata = {
   alternates: { canonical: "/career-navigator" },
 };
 
-// New tracks and price changes appear within about ten minutes.
+// New tracks appear within about ten minutes.
 export const revalidate = 600;
 
-/** Each skill's open track and price, or null if they can't be loaded. */
+/** Each skill's open track, or null if they can't be loaded. */
 async function loadOffers(): Promise<Partial<Record<SkillId, NavigatorOffer>> | null> {
   try {
     const programs = await getPrisma().internshipProgram.findMany({
       where: { status: "PUBLISHED" },
-      select: { name: true, slug: true, acceptanceFee: true },
+      select: { name: true, slug: true },
     });
     const offers: Partial<Record<SkillId, NavigatorOffer>> = {};
     for (const id of SKILL_IDS) {
       const program = programs.find(({ name }) => SKILLS[id].match.test(name));
-      if (program) offers[id] = { slug: program.slug, price: program.acceptanceFee };
+      if (program) offers[id] = { slug: program.slug };
     }
     return offers;
   } catch (error) {

@@ -194,7 +194,7 @@ function Result({
   const id = ranking[0].id;
   const skill = SKILLS[id];
   const offer = offers?.[id];
-  // Offers that couldn't be loaded aren't "opening soon": just no price.
+  // Offers that couldn't be loaded aren't "opening soon".
   const open = offers === null || Boolean(offer);
   const shareText = `My Career Navigator direction is ${skill.name}. Find yours: ${siteUrl}/career-navigator`;
 
@@ -214,7 +214,7 @@ function Result({
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {open ? (
               <a href={`${siteUrl}/register`} onClick={() => lead(id)} className={primary}>
-                {offer && offer.price > 0 ? `Start with Sabirole for ₦${offer.price.toLocaleString("en-NG")}` : "Start with Sabirole"}
+                Start with Sabirole
               </a>
             ) : (
               <CommunityLink location="career_navigator_soon" className={primary}>

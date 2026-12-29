@@ -4,7 +4,7 @@ import CommunityLink from './CommunityLink'
 
 const requirements = [
   ['Pass the entrance examination', 'Complete and pass our simple examination before admission.'],
-  ['Pay the ₦1,000 acceptance fee', 'Only successful applicants pay this fee to confirm their place.'],
+  ['Pay the acceptance fee', 'Only successful applicants pay this fee to confirm their place.'],
 ]
 
 const LpCommunity = () => {

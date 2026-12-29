@@ -119,7 +119,7 @@ test("the import loads every track, level and week once", async () => {
   const { programId, levelId } = await place("AI Automation", "Novice");
   assert.equal((await db.internshipLevelFee.findFirstOrThrow({ where: { programId, levelId } })).acceptanceFee, 2500);
   const cyber = await place("Cybersecurity", "Professional");
-  assert.equal((await db.internshipLevelFee.findFirstOrThrow({ where: cyber })).acceptanceFee, 25000);
+  assert.equal((await db.internshipLevelFee.findFirstOrThrow({ where: cyber })).acceptanceFee, LEVEL_FEES.Professional);
   // Every week has its Office Life day, no empty lab, and says how to submit.
   const tasks = await db.internshipTaskTemplate.findMany({ where: { ...cyber, archived: false } });
   for (const week of [1, 2, 3, 4]) {

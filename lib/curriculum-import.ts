@@ -14,11 +14,11 @@ import { getPrisma } from "@/lib/prisma";
 
 /** The acceptance fee per level, in naira. Beginner is the track's own fee. */
 export const LEVEL_FEES: Record<string, number> = {
-  Beginner: 990,
-  Novice: 2200,
-  Intermediate: 5000,
-  Advanced: 12000,
-  Professional: 25000,
+  Beginner: 15000,
+  Novice: 15000,
+  Intermediate: 15000,
+  Advanced: 15000,
+  Professional: 15000,
 };
 
 export function templateDescription(task: CurriculumTask, outcome: string) {

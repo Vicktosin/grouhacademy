@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { formatNaira, internshipPrograms } from "@/lib/internship";
+import { internshipPrograms } from "@/lib/internship";
 
 const publishedPrograms = internshipPrograms.filter(
   (program) => program.status === "PUBLISHED",
@@ -30,7 +30,7 @@ export default function InternshipPricing() {
       <div className="mx-auto max-w-[1180px]">
         <div className="max-w-2xl">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#5FBB46]">
-            Internship pricing
+            Internship plans
           </p>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#1C1D52] sm:text-4xl">
             Choose the pace that fits your next move.
@@ -44,7 +44,7 @@ export default function InternshipPricing() {
         <div
           className="mt-8 inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-[0_5px_18px_rgba(28,29,82,0.08)]"
           role="tablist"
-          aria-label="Internship pricing plans"
+          aria-label="Internship plans"
         >
           {publishedPrograms.map((program) => (
             <button
@@ -93,12 +93,9 @@ export default function InternshipPricing() {
           </div>
           <div className="rounded-2xl bg-[#f8fbff] p-5 sm:p-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-              Total investment
+              What&apos;s included
             </p>
-            <p className="mt-2 text-3xl font-bold text-[#1C1D52]">
-              {formatNaira(activeProgram.price)}
-            </p>
-            <div className="mt-5 space-y-3 border-t border-slate-200 pt-5">
+            <div className="mt-4 space-y-3">
               {activeProgram.features.map((feature) => (
                 <p key={feature} className="flex gap-2 text-xs text-slate-600">
                   <Check className="h-4 w-4 shrink-0 text-[#5FBB46]" />

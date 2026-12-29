@@ -27,7 +27,6 @@ type Level = {
   id: string;
   name: string;
   description: string | null;
-  acceptanceFee: number;
   assessmentAvailable: boolean;
   learning?: ChoiceOptions;
 };
@@ -74,10 +73,6 @@ function trackOrderIndex(name: string) {
   const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   const index = trackOrder.findIndex((track) => normalizedName.startsWith(track));
   return index === -1 ? trackOrder.length : index;
-}
-
-function naira(amount: number) {
-  return `₦${amount.toLocaleString("en-NG")}`;
 }
 
 function formatDate(iso: string) {
@@ -359,14 +354,7 @@ function OnboardingFlow() {
                         {selected && <Check className="h-3 w-3" strokeWidth={3} />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-start justify-between gap-3">
-                          <strong className="text-[15px] leading-5 text-[#1C1D52]">{item.name}</strong>
-                          {item.levels[0] && (
-                            <span className="shrink-0 text-xs font-semibold text-slate-500">
-                              {naira(item.levels[0].acceptanceFee)}
-                            </span>
-                          )}
-                        </span>
+                        <strong className="block text-[15px] leading-5 text-[#1C1D52]">{item.name}</strong>
                         <span className={`mt-1 block text-xs leading-5 text-slate-500 ${selected ? "" : "line-clamp-2"}`}>
                           {item.duration}
                           {item.description ? ` · ${item.description}` : ""}
@@ -394,7 +382,6 @@ function OnboardingFlow() {
                                 className={`rounded-xl border px-3 py-2.5 text-left transition ${active ? "border-[#5FBB46] bg-[#f4faf2]" : "border-slate-200"}`}
                               >
                                 <span className="block text-sm font-semibold text-[#1C1D52]">{option.name}</span>
-                                <span className="block text-xs text-slate-500">Fee {naira(option.acceptanceFee)}</span>
                               </button>
                             );
                           })}
@@ -625,7 +612,7 @@ function OnboardingFlow() {
               <div>
                 <p className="text-sm font-bold">Your details are ready</p>
                 <p className="mt-1 text-xs leading-5 text-white/75">
-                  Next, choose whether to take the optional two-minute skills assessment or go straight to payment for your {naira(level.acceptanceFee)} acceptance fee.
+                  Next, choose whether to take the optional two-minute skills assessment or go straight to paying your acceptance fee.
                 </p>
               </div>
             </div>
