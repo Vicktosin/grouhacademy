@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { ArrowDown } from "lucide-react";
 import Container from "@/components/Container";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -183,13 +184,13 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
 
   return (
     <main className="min-h-screen bg-slate-100 text-[#17251c]">
-      <section className="relative isolate flex min-h-screen items-center overflow-clip py-10 sm:py-16">
+      <section className={`relative isolate flex min-h-screen items-center overflow-clip sm:py-16 ${track === "internship" ? "py-3" : "py-10"}`}>
         <div className="absolute inset-0 -z-10" />
 
         <Container className="relative z-10 w-full py-0">
           <div className="mx-auto grid w-full max-w-6xl overflow-clip rounded-[2rem] bg-white shadow-[0_24px_70px_rgba(28,29,82,0.16)] md:min-h-[620px] md:grid-cols-[0.9fr_1.1fr] md:grid-rows-[auto_1fr]">
             {/* On phones: intro, video, form. From md up the video sits beside both. */}
-            <div className="px-6 pb-8 pt-12 sm:px-12 md:col-start-1 md:row-start-1 lg:px-16">
+            <div className={`px-6 sm:px-12 md:col-start-1 md:row-start-1 md:pb-8 md:pt-12 lg:px-16 ${track === "internship" ? "pb-4 pt-5" : "pb-8 pt-12"}`}>
               <div className="mx-auto w-full max-w-md">
                 <div>
                   <Link href="/" className="inline-flex">
@@ -212,9 +213,11 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       </p>
                     </div>
                   )}
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#4d9d39]">
-                    {config.name}
-                  </p>
+                  {track !== "internship" && (
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#4d9d39]">
+                      {config.name}
+                    </p>
+                  )}
                   <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#1c1d52] sm:text-4xl">
                     {config.registerTitle}
                   </h1>
@@ -222,20 +225,28 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                     {config.registerSubtitle}
                   </p>
                   {track === "internship" && (
-                    <p className="mt-3 text-sm font-semibold leading-6 text-[#1c1d52]">
-                      Watch the short video to understand it better, then
-                      continue with Google or fill in the form below to get
-                      started.
-                    </p>
+                    <>
+                      <p className="mt-2 text-sm font-semibold leading-6 text-[#1c1d52]">
+                        Watch the short video to understand better.
+                      </p>
+                      {/* Phones only: the form is below the video there. */}
+                      <a
+                        href="#create-account"
+                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1c1d52] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#1c1d52]/20 transition hover:bg-[#292a68] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1c1d52]/30 md:hidden"
+                      >
+                        Create your account now
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    </>
                   )}
                 </div>
               </div>
             </div>
 
             {track === "internship" && (
-              <div className="mx-6 mb-10 rounded-3xl bg-[#EAF7EE] px-4 py-6 sm:mx-12 md:col-start-2 md:row-span-2 md:row-start-1 md:m-0 md:rounded-none md:px-8 md:py-12">
+              <div className="mx-6 mb-6 rounded-3xl bg-[#EAF7EE] px-4 py-4 sm:mx-12 md:col-start-2 md:row-span-2 md:row-start-1 md:m-0 md:rounded-none md:px-8 md:py-12">
                 <div className="md:sticky md:top-8">
-                  <h2 className="mb-4 text-center text-lg font-bold text-[#1c1d52] md:mb-6 md:text-2xl">
+                  <h2 className="hidden text-center font-bold text-[#1c1d52] md:mb-6 md:block md:text-2xl">
                     See how SabiRole works
                   </h2>
                   <InternshipIntroVideoEmbed />
@@ -246,7 +257,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
             <div className="px-6 pb-12 sm:px-12 md:col-start-1 md:row-start-2 lg:px-16">
               <div className="mx-auto w-full max-w-md">
                 {track === "internship" && (
-                  <h2 className="mb-4 text-xl font-bold text-[#1c1d52]">
+                  <h2 id="create-account" className="mb-4 scroll-mt-6 text-xl font-bold text-[#1c1d52]">
                     Create your account
                   </h2>
                 )}
