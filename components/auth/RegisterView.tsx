@@ -14,6 +14,7 @@ import {
 } from "@/lib/learner-tracks";
 import { getSiteUrl } from "@/lib/site-url";
 import GoogleIcon from "@/components/GoogleIcon";
+import StickyRegisterButton from "@/components/auth/StickyRegisterButton";
 import InternshipIntroVideoEmbed from "@/components/InternshipIntroVideoEmbed";
 
 /**
@@ -231,6 +232,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       </p>
                       {/* Phones only: the form is below the video there. */}
                       <a
+                        id="intro-register-button"
                         href="#create-account"
                         className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1c1d52] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#1c1d52]/20 transition hover:bg-[#292a68] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1c1d52]/30 md:hidden"
                       >
@@ -254,7 +256,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
               </div>
             )}
 
-            <div className="px-6 pb-12 sm:px-12 md:col-start-1 md:row-start-2 lg:px-16">
+            <div id="register-form" className="px-6 pb-12 sm:px-12 md:col-start-1 md:row-start-2 lg:px-16">
               <div className="mx-auto w-full max-w-md">
                 {track === "internship" && (
                   <h2 id="create-account" className="mb-4 scroll-mt-6 text-xl font-bold text-[#1c1d52]">
@@ -265,10 +267,12 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                   <button
                     type="button"
                     onClick={handleOAuth}
-                    className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/40 py-3 text-base font-bold text-[#1c1d52] shadow-md shadow-[#5fbb46]/25 transition hover:bg-[#5fbb46]/55 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#5fbb46]/40"
                     aria-label="Continue with Google"
                   >
-                    <GoogleIcon />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm">
+                      <GoogleIcon />
+                    </span>
                     Continue with Google
                   </button>
                 </div>
@@ -293,7 +297,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={fullName}
                       onChange={(event) => setFullName(event.target.value)}
                       placeholder="Your full name"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#5fbb46] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/15"
+                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -310,7 +314,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#5fbb46] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/15"
+                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -327,7 +331,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder="Create a password"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#5fbb46] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/15"
+                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -346,17 +350,17 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                         setConfirmPassword(event.target.value)
                       }
                       placeholder="Confirm your password"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#5fbb46] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/15"
+                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
 
-                  <label className="flex items-start gap-3 text-xs text-slate-500">
+                  <label className="flex items-start gap-3 text-xs text-slate-600">
                     <input
                       type="checkbox"
                       checked={agreed}
                       onChange={(event) => setAgreed(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#5fbb46] focus:ring-[#5fbb46]"
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#4d9d39] focus:ring-[#5fbb46]"
                     />
                     <span>I agree to the terms and privacy policy.</span>
                   </label>
@@ -453,6 +457,9 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
           </div>
         </Container>
       </section>
+      {track === "internship" && (
+        <StickyRegisterButton introButtonId="intro-register-button" formId="register-form" />
+      )}
     </main>
   );
 }
