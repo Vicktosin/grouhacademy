@@ -267,7 +267,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                   <button
                     type="button"
                     onClick={handleOAuth}
-                    className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/40 py-3 text-base font-bold text-[#1c1d52] shadow-md shadow-[#5fbb46]/25 transition hover:bg-[#5fbb46]/55 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#5fbb46]/40"
+                    className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-[#3f8a2d] bg-[#5fbb46]/75 py-3 text-base font-bold text-[#1c1d52] shadow-md shadow-[#5fbb46]/25 transition hover:bg-[#5fbb46]/90 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#5fbb46]/40"
                     aria-label="Continue with Google"
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm">
@@ -297,7 +297,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={fullName}
                       onChange={(event) => setFullName(event.target.value)}
                       placeholder="Your full name"
-                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
+                      className="w-full rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/30 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-700 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -314,7 +314,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
+                      className="w-full rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/30 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-700 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -331,7 +331,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder="Create a password"
-                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
+                      className="w-full rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/30 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-700 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
@@ -350,7 +350,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                         setConfirmPassword(event.target.value)
                       }
                       placeholder="Confirm your password"
-                      className="w-full rounded-xl border-2 border-[#5fbb46]/60 bg-[#5fbb46]/15 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
+                      className="w-full rounded-xl border-2 border-[#4d9d39] bg-[#5fbb46]/30 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-700 focus:border-[#4d9d39] focus:bg-white focus:ring-4 focus:ring-[#5fbb46]/25"
                       required
                     />
                   </div>
