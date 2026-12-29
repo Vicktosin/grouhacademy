@@ -39,7 +39,10 @@ export const DEFAULT_TEMPLATES: Record<FollowUpStageKey, string> = {
 
 Kindly review the details provided above and confirm that the information is accurate and correctly represents you.
 
-We look forward to having you on board!`,
+We look forward to having you on board!
+
+Complete your payment here:
+https://sabirole.com/login?next=/internship/payment`,
   FAILED: `Hi {firstName},
 
 Thank you for taking the {track} ({level} level) entrance assessment. You scored {score}% and the pass mark is {passMark}%, so you're close!
