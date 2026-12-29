@@ -13,6 +13,7 @@ import {
 } from "@/lib/learner-tracks";
 import { getSiteUrl } from "@/lib/site-url";
 import GoogleIcon from "@/components/GoogleIcon";
+import InternshipIntroVideoEmbed from "@/components/InternshipIntroVideoEmbed";
 
 /**
  * The sign-up page for one learner side. New accounts join this side; an
@@ -182,14 +183,15 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
 
   return (
     <main className="min-h-screen bg-slate-100 text-[#17251c]">
-      <section className="relative isolate flex min-h-screen items-center overflow-hidden py-10 sm:py-16">
+      <section className="relative isolate flex min-h-screen items-center overflow-clip py-10 sm:py-16">
         <div className="absolute inset-0 -z-10" />
 
         <Container className="relative z-10 w-full py-0">
-          <div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-[0_24px_70px_rgba(28,29,82,0.16)] md:min-h-[620px] md:grid-cols-[0.9fr_1.1fr]">
-            <div className="flex items-center px-6 py-12 sm:px-12 lg:px-16">
+          <div className="mx-auto grid w-full max-w-6xl overflow-clip rounded-[2rem] bg-white shadow-[0_24px_70px_rgba(28,29,82,0.16)] md:min-h-[620px] md:grid-cols-[0.9fr_1.1fr] md:grid-rows-[auto_1fr]">
+            {/* On phones: intro, video, form. From md up the video sits beside both. */}
+            <div className="px-6 pb-8 pt-12 sm:px-12 md:col-start-1 md:row-start-1 lg:px-16">
               <div className="mx-auto w-full max-w-md">
-                <div className="mb-8">
+                <div>
                   <Link href="/" className="inline-flex">
                     <Image
                       src="/logo.png"
@@ -219,8 +221,35 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                   <p className="mt-3 text-sm leading-6 text-slate-500">
                     {config.registerSubtitle}
                   </p>
+                  {track === "internship" && (
+                    <p className="mt-3 text-sm font-semibold leading-6 text-[#1c1d52]">
+                      Watch the short video to understand it better, then
+                      continue with Google or fill in the form below to get
+                      started.
+                    </p>
+                  )}
                 </div>
+              </div>
+            </div>
 
+            {track === "internship" && (
+              <div className="mx-6 mb-10 rounded-3xl bg-[#EAF7EE] px-4 py-6 sm:mx-12 md:col-start-2 md:row-span-2 md:row-start-1 md:m-0 md:rounded-none md:px-8 md:py-12">
+                <div className="md:sticky md:top-8">
+                  <h2 className="mb-4 text-center text-lg font-bold text-[#1c1d52] md:mb-6 md:text-2xl">
+                    See how SabiRole works
+                  </h2>
+                  <InternshipIntroVideoEmbed />
+                </div>
+              </div>
+            )}
+
+            <div className="px-6 pb-12 sm:px-12 md:col-start-1 md:row-start-2 lg:px-16">
+              <div className="mx-auto w-full max-w-md">
+                {track === "internship" && (
+                  <h2 className="mb-4 text-xl font-bold text-[#1c1d52]">
+                    Create your account
+                  </h2>
+                )}
                 <div>
                   <button
                     type="button"
@@ -367,9 +396,10 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
               </div>
             </div>
 
-            {/* Glassmorphism Card */}
+            {track !== "internship" && (
+            /* Glassmorphism Card */
             <div
-              className="hidden md:block flex items-center relative bg-cover bg-center"
+              className="hidden md:block flex items-center relative bg-cover bg-center md:col-start-2 md:row-span-2 md:row-start-1"
               style={{ backgroundImage: "url('/right-bg.png')" }}
             >
               <div className="absolute inset-0 bg-gradient-to-br from-transparent via-black/10 to-black/20" />
@@ -408,6 +438,7 @@ export default function RegisterView({ track }: { track: LearnerTrack }) {
                 />
               </div>
             </div>
+            )}
           </div>
         </Container>
       </section>

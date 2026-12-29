@@ -16,9 +16,9 @@ export const LEARNER_TRACKS = {
     name: "Internship",
     loginTitle: "Welcome back",
     loginSubtitle: "Sign in to continue your SabiRole internship journey.",
-    registerTitle: "Create account",
+    registerTitle: "Get work experience with a virtual internship",
     registerSubtitle:
-      "Join the SabiRole internship and start building practical, career-ready experience.",
+      "SabiRole is a virtual internship platform. Choose a skill, practise it with hands-on tasks, work with a team like you would in a real office, and earn a certificate, all online.",
     continueLabel: "Continue to the internship",
   },
   courses: {

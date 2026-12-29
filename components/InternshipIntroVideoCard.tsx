@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronRight, Maximize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 
-const VIDEO_URL = "/videos/virtual-internship-explainer.mp4";
+export const VIDEO_URL = "/videos/virtual-internship-explainer.mp4";
 
-export default function InternshipIntroVideoCard() {
+/**
+ * "Learn more" video. `banner` is the payment-page card; `compact` is one
+ * tappable row that sits inside a form (the sign-up page).
+ */
+export default function InternshipIntroVideoCard({ variant = "banner" }: { variant?: "banner" | "compact" }) {
   const [videoOpen, setVideoOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -36,6 +40,14 @@ export default function InternshipIntroVideoCard() {
     void videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
   }, [videoOpen]);
 
+  function openVideo() {
+    setCurrentTime(0);
+    setDuration(0);
+    setIsMuted(false);
+    setIsPlaying(false);
+    setVideoOpen(true);
+  }
+
   function closeVideo() {
     videoRef.current?.pause();
     setIsPlaying(false);
@@ -60,28 +72,41 @@ export default function InternshipIntroVideoCard() {
 
   return (
     <>
-      <section className="flex items-center justify-between gap-4 rounded-2xl border border-[#BFE5CB] bg-[#EAF7EE] p-4 text-left shadow-[0_8px_24px_rgba(28,29,82,0.07)] sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold leading-6 text-[#17452B] sm:text-lg">Learn more about this virtual internship</h2>
-            <p className="mt-1 text-[13px] leading-5 text-[#496B55] sm:text-sm">Watch a short video to see what to expect.</p>
-          </div>
-        </div>
+      {variant === "compact" ? (
         <button
           type="button"
-          onClick={() => {
-            setCurrentTime(0);
-            setDuration(0);
-            setIsMuted(false);
-            setIsPlaying(false);
-            setVideoOpen(true);
-          }}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#25834D] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D6E40] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25834D] focus-visible:ring-offset-2"
-          aria-label="Watch the virtual internship introduction video"
+          onClick={openVideo}
+          className="group flex w-full items-center gap-3 rounded-2xl border border-[#BFE5CB] bg-[#EAF7EE] p-3 text-left transition hover:border-[#8FD0A6] hover:bg-[#E1F3E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25834D] focus-visible:ring-offset-2"
+          aria-label="Watch a short video of how the SabiRole virtual internship works"
         >
-          <Play className="h-4 w-4 fill-current" /> Watch video
+          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25834D] text-white shadow-sm">
+            <span className="absolute inset-0 animate-ping rounded-full bg-[#25834D]/25 motion-reduce:hidden" aria-hidden="true" />
+            <Play className="relative ml-0.5 h-4 w-4 fill-current" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold leading-5 text-[#17452B]">Not sure yet? See how it works</span>
+            <span className="block text-xs leading-5 text-[#496B55]">Watch a short video of the virtual internship.</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-[#25834D] transition group-hover:translate-x-0.5" />
         </button>
-      </section>
+      ) : (
+        <section className="flex items-center justify-between gap-4 rounded-2xl border border-[#BFE5CB] bg-[#EAF7EE] p-4 text-left shadow-[0_8px_24px_rgba(28,29,82,0.07)] sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-6 text-[#17452B] sm:text-lg">Learn more about this virtual internship</h2>
+              <p className="mt-1 text-[13px] leading-5 text-[#496B55] sm:text-sm">Watch a short video to see what to expect.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openVideo}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#25834D] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D6E40] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25834D] focus-visible:ring-offset-2"
+            aria-label="Watch the virtual internship introduction video"
+          >
+            <Play className="h-4 w-4 fill-current" /> Watch video
+          </button>
+        </section>
+      )}
 
       {videoOpen && (
         <div

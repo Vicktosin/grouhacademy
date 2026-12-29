@@ -35,15 +35,11 @@ export const PLACEHOLDERS: Array<{ key: keyof FollowUpValues; label: string }> =
   ];
 
 export const DEFAULT_TEMPLATES: Record<FollowUpStageKey, string> = {
-  PASSED_UNPAID: `Dear {name},
+  PASSED_UNPAID: `We are excited that you are interested in our Virtual Internship Programme!
 
-Congratulations on passing the {track} assessment! 🎉
+Kindly review the details provided above and confirm that the information is accurate and correctly represents you.
 
-We noticed you have not completed your payment to join the internship. Do you have any questions, or anything you would like us to clarify?
-
-Your cohort starts {nextCohortDate}. {countdown}
-
-— SabiRole`,
+We look forward to having you on board!`,
   FAILED: `Hi {firstName},
 
 Thank you for taking the {track} ({level} level) entrance assessment. You scored {score}% and the pass mark is {passMark}%, so you're close!
