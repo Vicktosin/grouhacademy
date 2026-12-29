@@ -32,11 +32,13 @@ export default function InternshipIntroVideoEmbed() {
         className="h-full w-full object-cover outline-none"
         aria-label="How the SabiRole virtual internship works"
       />
+      {/* The poster leaves clear space above its phone for this button; the
+          whole picture is tappable. */}
       {!started && (
         <button
           type="button"
           onClick={start}
-          className="group absolute inset-0 flex items-center justify-center rounded-[1.25rem] bg-[#1c1d52]/10 transition hover:bg-[#1c1d52]/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#25834D]"
+          className="group absolute inset-0 flex items-start justify-center rounded-[1.25rem] pt-[16%] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#25834D]"
           aria-label="Play video: how the SabiRole virtual internship works"
         >
           <span className="flex items-center gap-2 rounded-full bg-[#25834D] px-5 py-3 text-sm font-bold text-white shadow-lg transition group-hover:bg-[#1D6E40]">
