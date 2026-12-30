@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/route-guards";
 import { getPrisma } from "@/lib/prisma";
 import { getAcceptanceFee, getEntryLevel } from "@/lib/internship-levels";
+import { applyPromoCode } from "@/lib/promo-codes";
 import { checkoutAffiliateSplit, type AffiliateSplitSnapshot } from "@/lib/affiliates";
 
 function callbackUrl(request: Request) {
@@ -95,16 +96,28 @@ export async function POST(request: Request) {
     }
 
     // Each level of a track has its own fee.
-    const acceptanceFee = await getAcceptanceFee(
+    const usualFee = await getAcceptanceFee(
       application.programId,
       application.levelId,
     );
-    if (acceptanceFee === null) {
+    if (usualFee === null) {
       return NextResponse.json(
         { message: "The fee for this level hasn't been set yet." },
         { status: 409 },
       );
     }
+
+    // Only the code comes from the browser; the price it gives is set here. A
+    // code that doesn't work stops the payment rather than charging full price.
+    const promoCode =
+      typeof body?.promoCode === "string" ? body.promoCode.trim() : "";
+    const promo = promoCode
+      ? applyPromoCode(promoCode, application, usualFee)
+      : null;
+    if (promo && "error" in promo) {
+      return NextResponse.json({ message: promo.error }, { status: 400 });
+    }
+    const acceptanceFee = promo?.acceptanceFee ?? usualFee;
 
     // The random part keeps two taps in the same millisecond apart. The
     // "acceptance_<applicationId>_" prefix is what settlement matches on.
@@ -157,6 +170,7 @@ export async function POST(request: Request) {
           metadata: {
             applicationId: application.id,
             purpose: "internship_acceptance_fee",
+            ...(promo ? { promoCode: promo.code } : {}),
             ...(split?.metadata ?? {}),
           },
           callback_url: callbackUrl(request),

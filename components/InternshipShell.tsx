@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CACHE_MS, cachedJson } from "@/lib/client-cache";
@@ -212,7 +213,13 @@ export default function InternshipShell({
                 "Pay Acceptance Fee"
               )}
             </button>
-            <p className="mt-4 text-[10px] text-slate-400">
+            <Link
+              href="/internship/payment"
+              className="mt-2 inline-flex px-3 py-2.5 text-sm font-semibold text-[#1C1D52] underline underline-offset-4"
+            >
+              Have a promo code?
+            </Link>
+            <p className="mt-2 text-[10px] text-slate-400">
               This screen stays active until your payment is confirmed and your
               internship workspace is unlocked.
             </p>

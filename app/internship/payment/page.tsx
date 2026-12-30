@@ -22,11 +22,17 @@ type Result = {
   acceptanceFeePaid: boolean;
 };
 
+type Promo = { code: string; acceptanceFee: number };
+
 export default function InternshipPaymentPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const [promoError, setPromoError] = useState("");
+  const [checkingPromo, setCheckingPromo] = useState(false);
 
   useEffect(() => {
     fetch("/api/internship/assessment/result")
@@ -48,15 +54,42 @@ export default function InternshipPaymentPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  async function applyPromo(event: React.FormEvent) {
+    event.preventDefault();
+    setCheckingPromo(true);
+    setPromoError("");
+    try {
+      const response = await fetch("/api/internship/payment/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: promoInput }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.message || "Unable to check that code.");
+      setPromo(data);
+    } catch (promoCheckError) {
+      setPromoError(
+        promoCheckError instanceof Error
+          ? promoCheckError.message
+          : "Unable to check that code.",
+      );
+    } finally {
+      setCheckingPromo(false);
+    }
+  }
+
+  const fee = promo?.acceptanceFee ?? result?.acceptanceFee ?? 0;
+
   async function payAcceptanceFee() {
     // Reported before the Paystack redirect so the event isn't cut off.
     if (result) {
       trackMetaEvent("InitiateCheckout", {
-        value: result.acceptanceFee,
+        value: fee,
         currency: "NGN",
       });
       sendGAEvent("event", "begin_checkout", {
-        value: result.acceptanceFee,
+        value: fee,
         currency: "NGN",
         items: [{ item_name: `${result.programName} acceptance fee` }],
       });
@@ -66,6 +99,8 @@ export default function InternshipPaymentPage() {
     try {
       const response = await fetch("/api/internship/payment/initialize", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(promo ? { promoCode: promo.code } : {}),
       });
       const data = await response.json();
       if (!response.ok || !data.authorization_url)
@@ -163,18 +198,87 @@ export default function InternshipPaymentPage() {
         <div className="mt-7 rounded-xl bg-[#1C1D52] p-5 text-white">
           <div className="flex items-end justify-between gap-4">
             <span className="text-xs text-white/70">Acceptance fee</span>
-            <strong className="text-2xl">
-              ₦{result.acceptanceFee.toLocaleString()}
-            </strong>
+            <span className="text-right">
+              {promo && (
+                <s className="mr-2 text-sm text-white/60">
+                  ₦{result.acceptanceFee.toLocaleString()}
+                </s>
+              )}
+              <strong className="text-2xl">₦{fee.toLocaleString()}</strong>
+            </span>
           </div>
           <p className="mt-3 text-[11px] leading-5 text-white/65">
             This one-time payment unlocks your internship workspace. The skills
             assessment is optional and does not affect your application.
           </p>
+          {promo ? (
+            <div
+              role="status"
+              className="mt-5 flex items-center justify-between gap-3 rounded-lg bg-white/10 px-3 py-1 text-sm"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5FBB46]" />
+                <span>{promo.code} applied</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPromo(null);
+                  setPromoInput("");
+                }}
+                disabled={paying}
+                className="shrink-0 px-1 py-2 text-xs font-semibold text-white/80 underline underline-offset-4"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={applyPromo} className="mt-5">
+              <label
+                htmlFor="promo-code"
+                className="text-xs font-semibold text-white/80"
+              >
+                Have a promo code?
+              </label>
+              <div className="mt-2 flex gap-2">
+                <input
+                  id="promo-code"
+                  value={promoInput}
+                  onChange={(event) => {
+                    setPromoInput(event.target.value);
+                    setPromoError("");
+                  }}
+                  placeholder="Enter code"
+                  autoComplete="off"
+                  maxLength={60}
+                  disabled={paying}
+                  aria-invalid={Boolean(promoError)}
+                  aria-describedby={promoError ? "promo-error" : undefined}
+                  className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2.5 text-base text-[#1C1D52] placeholder:text-slate-500 sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={checkingPromo || paying || !promoInput.trim()}
+                  className="shrink-0 rounded-lg border border-white/50 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60"
+                >
+                  {checkingPromo ? "Checking…" : "Apply"}
+                </button>
+              </div>
+              {promoError && (
+                <p
+                  id="promo-error"
+                  role="alert"
+                  className="mt-2 text-xs text-[#ffb4b4]"
+                >
+                  {promoError}
+                </p>
+              )}
+            </form>
+          )}
           <button
             type="button"
             onClick={payAcceptanceFee}
-            disabled={paying}
+            disabled={paying || checkingPromo}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#5FBB46] px-4 py-3 text-xs font-bold text-[#14204f] disabled:cursor-wait disabled:opacity-60"
           >
             {paying ? (
