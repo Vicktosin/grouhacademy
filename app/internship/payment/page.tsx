@@ -303,7 +303,7 @@ export default function InternshipPaymentPage() {
             type="button"
             onClick={() => pay("full")}
             disabled={Boolean(paying) || checkingPromo}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#5FBB46] px-4 py-3 text-xs font-bold text-[#14204f] disabled:cursor-wait disabled:opacity-60"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#5FBB46] px-4 py-3.5 text-sm font-bold text-[#14204f] disabled:cursor-wait disabled:opacity-60"
           >
             {paying === "full" ? (
               <>
@@ -319,28 +319,35 @@ export default function InternshipPaymentPage() {
           </button>
         </div>
         {trialOffer && !promo && (
-          <div className="mt-4 rounded-xl border-2 border-[#5FBB46] p-5">
-            <div className="flex items-end justify-between gap-4">
-              <h2 className="text-sm font-bold text-[#1C1D52]">
+          <div className="mt-4 rounded-xl border border-[#5FBB46]/60 bg-[#e3f5de] p-5">
+            <span className="inline-block rounded-full bg-[#2f7a22] px-2.5 py-1 text-[11px] font-bold text-white">
+              Not sure yet? Try it first
+            </span>
+            <div className="mt-3 flex items-end justify-between gap-4">
+              <h2 className="text-lg font-bold text-[#1C1D52]">
                 {trialOffer.days}-day trial
               </h2>
               <strong className="text-2xl text-[#1C1D52]">
                 ₦{trialOffer.amount.toLocaleString()}
               </strong>
             </div>
-            <p className="mt-2 text-xs leading-5 text-slate-600">
-              Get into your office and do Week 1 and Week {trialOffer.weeks} of
-              your internship. The trial ends after {trialOffer.days} days, or
-              when you finish Week {trialOffer.weeks}. To continue, pay the
-              balance of ₦
-              {(result.acceptanceFee - trialOffer.amount).toLocaleString()}. You
-              won&apos;t be charged automatically.
-            </p>
+            <ul className="mt-3 space-y-2 text-[13px] leading-5 text-[#1C1D52]">
+              {[
+                `Get into your office and do Week 1 and Week ${trialOffer.weeks}`,
+                `Ends after ${trialOffer.days} days, or when you finish Week ${trialOffer.weeks}`,
+                `Pay the ₦${(result.acceptanceFee - trialOffer.amount).toLocaleString()} balance only if you want to continue`,
+              ].map((line) => (
+                <li key={line} className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2f7a22]" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
             <button
               type="button"
               onClick={() => pay("trial")}
               disabled={Boolean(paying) || checkingPromo}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#1C1D52] px-4 py-3 text-xs font-bold text-[#1C1D52] disabled:cursor-wait disabled:opacity-60"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1C1D52] px-4 py-3 text-sm font-bold text-white disabled:cursor-wait disabled:opacity-60"
             >
               {paying === "trial" ? (
                 <>
