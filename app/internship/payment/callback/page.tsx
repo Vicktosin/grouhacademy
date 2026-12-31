@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { sendGAEvent } from "@next/third-parties/google";
 import { trackMetaEvent } from "@/lib/meta-pixel";
+import { clearCachedJson } from "@/lib/client-cache";
 
 type VerifiedPayment = {
   amount?: number;
   currency?: string;
   programName?: string;
+  plan?: string;
 };
 
 // Reports a confirmed acceptance fee as a purchase. Both platforms also drop
@@ -35,7 +37,7 @@ function trackAcceptancePurchase(reference: string, payment: VerifiedPayment) {
     currency,
     items: [
       {
-        item_name: `${payment.programName ?? "Internship"} acceptance fee`,
+        item_name: `${payment.programName ?? "Internship"} ${payment.plan === "trial" ? "7-day trial" : "acceptance fee"}`,
         price: payment.amount,
         quantity: 1,
       },
@@ -61,6 +63,7 @@ export default function PaymentCallbackPage() {
   const [status, setStatus] = useState<"loading" | "success" | "error">(() =>
     reference ? "loading" : "error",
   );
+  const [trialStarted, setTrialStarted] = useState(false);
   const [message, setMessage] = useState(() => {
     if (!reference) {
       return "The payment reference is missing. You can safely retry payment from your dashboard.";
@@ -102,6 +105,9 @@ export default function PaymentCallbackPage() {
         // Premium upgrades aren't intern conversions, so only the
         // acceptance fee is reported.
         if (type === "acceptance") trackAcceptancePurchase(reference, data as VerifiedPayment);
+        setTrialStarted(data.plan === "trial");
+        // The access check loaded with this page still says "not paid".
+        clearCachedJson();
         setStatus("success");
         return;
       }
@@ -145,7 +151,9 @@ export default function PaymentCallbackPage() {
         {status === "success"
           ? isPremium
             ? "Your premium upgrade is active. A mentor is being assigned to you now."
-            : "Your acceptance fee has been verified. You now have full access to your internship dashboard."
+            : trialStarted
+              ? "Your 7-day trial has started. Your office is open, with Week 1 and Week 2 ready for you."
+              : "Your acceptance fee has been verified. You now have full access to your internship dashboard."
           : message}
       </p>
       {status === "success" ? (

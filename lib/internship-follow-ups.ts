@@ -9,6 +9,7 @@ import {
   type FollowUpValues,
 } from "@/lib/follow-up-templates";
 import { REAL_USER } from "@/lib/real-user";
+import { feeAfterTrial, trialStatus } from "@/lib/internship-trial";
 
 // Applicants to follow up: everyone who sat the entrance exam for their
 // current level but hasn't paid, split into those who passed (and need to
@@ -210,6 +211,7 @@ export async function listFollowUps(
           OR: [
             { attempts: { some: { status: { in: ["PASSED", "FAILED"] } } } },
             { payment: { isNot: null } },
+            { trial: { isNot: null } },
           ],
         },
       ],
@@ -229,6 +231,7 @@ export async function listFollowUps(
       program: true,
       level: { select: { name: true } },
       payment: { select: { status: true, createdAt: true } },
+      trial: true,
       attempts: {
         where: { status: { in: ["PASSED", "FAILED"] } },
         orderBy: { createdAt: "desc" },
@@ -279,6 +282,9 @@ export async function listFollowUps(
       continue;
     if (newest.get(application.studentId) !== application.createdAt.getTime())
       continue;
+    // On a trial: they'll be asked for the balance when it ends.
+    const trial = trialStatus(application.trial);
+    if (trial === "active") continue;
     // Only attempts at the application's current level count.
     const attempts = application.attempts.filter(
       (attempt) => attempt.assessment?.levelId === application.levelId,
@@ -286,7 +292,7 @@ export async function listFollowUps(
     const passed = attempts.find((attempt) => attempt.status === "PASSED");
     const latest = passed ?? attempts[0];
     // No result at this level: only those who started paying are followed up.
-    if (!latest && !application.payment) continue;
+    if (!latest && !application.payment && !application.trial) continue;
     const stage: FollowUpStageKey = passed ? "PASSED_UNPAID" : latest ? "FAILED" : "NO_EXAM";
 
     const { student } = application;
@@ -306,7 +312,8 @@ export async function listFollowUps(
       student.email;
     const firstName =
       student.profile?.firstName?.trim() || name.split(/\s+/)[0] || "there";
-    const fee = feeFor(application.program, application.levelId);
+    const levelFee = feeFor(application.program, application.levelId);
+    const fee = levelFee === null || !trial ? levelFee : feeAfterTrial(levelFee, application.trial!.amount);
     const passMark = latest?.assessment?.passingScore ?? null;
     const examDate =
       latest?.submittedAt ?? latest?.createdAt ?? application.payment?.createdAt ?? application.createdAt;

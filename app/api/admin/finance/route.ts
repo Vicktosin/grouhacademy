@@ -14,7 +14,7 @@ export async function GET() {
 
   const prisma = getPrisma();
   const paid = { status: InternshipPaymentStatus.PAID };
-  const [studentPayments, programPayments, internshipPayments, entries] =
+  const [studentPayments, programPayments, internshipPayments, trials, entries] =
     await Promise.all([
       prisma.payment.findMany({
         where: { ...paid, courseId: { not: null }, programId: null },
@@ -55,6 +55,18 @@ export async function GET() {
         },
         orderBy: { paidAt: "desc" },
       }),
+      prisma.internshipTrial.findMany({
+        where: { status: InternshipPaymentStatus.PAID },
+        select: {
+          id: true,
+          reference: true,
+          amount: true,
+          currency: true,
+          paidAt: true,
+          createdAt: true,
+          application: { select: { program: { select: { name: true } } } },
+        },
+      }),
       prisma.financeEntry.findMany({
         orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
       }),
@@ -81,6 +93,15 @@ export async function GET() {
       amount: payment.amount,
       currency: payment.currency,
       occurredAt: (payment.paidAt ?? payment.createdAt).toISOString(),
+    })),
+    ...trials.map((trial) => ({
+      id: `trial-${trial.id}`,
+      kind: "INTERNSHIP_REVENUE" as const,
+      reference: trial.reference,
+      title: `${trial.application.program.name} (7-day trial)`,
+      amount: trial.amount,
+      currency: trial.currency,
+      occurredAt: (trial.paidAt ?? trial.createdAt).toISOString(),
     })),
     ...programPayments
       .filter((payment) => !internshipReferences.has(payment.reference))

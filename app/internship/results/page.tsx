@@ -13,7 +13,6 @@ type Result = {
   scorePercent: number | null;
   score: number | null;
   totalQuestions: number | null;
-  acceptanceFee: number;
   acceptanceFeePaid: boolean;
   answerReview: Array<{
     questionId: string;
@@ -110,13 +109,7 @@ export default function AssessmentResultsPage() {
         ) : (
           <>
             <section className="rounded-2xl bg-[#1C1D52] p-4 text-left text-white shadow-[0_8px_24px_rgba(28,29,82,0.15)] sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="text-base font-bold leading-6 sm:text-lg">Complete your payment</h2>
-                <p className="shrink-0 text-right text-xs text-white/75">
-                  <strong className="block text-lg leading-6 text-white">₦{result.acceptanceFee.toLocaleString()}</strong>
-                  Acceptance fee
-                </p>
-              </div>
+              <h2 className="text-base font-bold leading-6 sm:text-lg">Complete your payment</h2>
               <p className="mt-1 text-[13px] leading-5 text-white/75 sm:text-sm">
                 Start your {result.programName} internship.
               </p>

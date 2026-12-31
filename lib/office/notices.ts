@@ -1,4 +1,5 @@
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import { officeLifeProgress } from "@/lib/office-life/server";
 import { simulationEnabledFor } from "@/lib/simulation/flag";
 import type { Notice } from "@/components/office/NoticeCard";
@@ -65,7 +66,7 @@ export async function officeNotices(userId: string, preview: boolean): Promise<O
 
   if (await simulationEnabledFor(userId)) {
     const application = await getPrisma().internshipApplication.findFirst({
-      where: { studentId: userId, status: { not: "REMOVED" }, payment: { is: { status: "PAID" } } },
+      where: { studentId: userId, status: { not: "REMOVED" }, AND: [workspaceAccess()] },
       orderBy: { createdAt: "desc" },
       select: { simulation: { select: { id: true } } },
     });

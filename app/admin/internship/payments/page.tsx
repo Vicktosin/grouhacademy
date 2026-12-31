@@ -12,6 +12,7 @@ import AdminShell from "@/components/AdminShell";
 import Pagination from "@/components/Pagination";
 import CohortTrackFilter, { matchesCohortTrack, useCohortTrackFilter } from "@/components/admin/CohortTrackFilter";
 import type { PickerCohort } from "@/components/admin/CohortPicker";
+import TrialsPanel from "@/components/admin/TrialsPanel";
 
 type PaymentRecord = {
   id: string;
@@ -255,6 +256,8 @@ export default function InternshipPaymentsPage() {
             </p>
           </div>
         </header>
+
+        <TrialsPanel />
 
         <div className="grid gap-3 sm:grid-cols-4">
           <StatCard

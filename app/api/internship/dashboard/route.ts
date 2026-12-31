@@ -1,3 +1,4 @@
+import { trialStatus } from "@/lib/internship-trial";
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
 import { computeSelfPacedProgress, getSelfPacedTasks, isSelfPacedNow } from "@/lib/self-paced-tasks";
@@ -39,6 +40,7 @@ export async function GET() {
       include: {
         program: true,
         payment: true,
+        trial: true,
         attempts: { orderBy: { createdAt: "desc" }, take: 1 },
       },
       orderBy: { createdAt: "desc" },
@@ -67,7 +69,10 @@ export async function GET() {
     }
 
     const { program } = application;
-    const paymentStatus = application.payment?.status ?? "PENDING";
+    const paid = application.payment?.status === "PAID";
+    // "TRIAL": on the 7-day trial, with the workspace but the fee unpaid.
+    const paymentStatus =
+      !paid && trialStatus(application.trial) === "active" ? "TRIAL" : (application.payment?.status ?? "PENDING");
     const latestAttempt = application.attempts[0];
     const assessmentStatus = latestAttempt?.status ?? "NOT_STARTED";
 
@@ -173,7 +178,7 @@ export async function GET() {
     return NextResponse.json({
       program: { name: program.name, slug: program.slug },
       // Self-paced / cohort / waiting, and switching to a cohort (dashboard card).
-      learning: paymentStatus === "PAID" ? await getLearningModeState(userId).catch(() => null) : null,
+      learning: paid || paymentStatus === "TRIAL" ? await getLearningModeState(userId).catch(() => null) : null,
       paymentStatus,
       assessmentStatus,
       weekLabel: timeline

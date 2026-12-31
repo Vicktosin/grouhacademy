@@ -1,4 +1,5 @@
 import { getPrisma } from "@/lib/prisma";
+import { runningTrial } from "@/lib/internship-trial";
 
 // Internship levels (Beginner → Novice → Intermediate → Advanced → Professional → …), ordered by rank.
 // Every intern starts at the lowest-ranked level.
@@ -150,6 +151,12 @@ export async function chooseApplicationLevel(
       error: "You've already joined this level of the track.",
       status: 409,
     };
+  const trial = await runningTrial(userId);
+  if (trial && (trial.application.programId !== programId || trial.application.levelId !== levelId))
+    return {
+      error: "The 7-day trial is still running. The track and level can be changed when it ends.",
+      status: 409,
+    };
 
   // The rest of the app treats an applicant's newest application as their
   // current one, so a reused application is made the newest again.
@@ -175,6 +182,8 @@ export async function chooseApplicationLevel(
       studentId: userId,
       programId,
       attempts: { none: { status: "PASSED" } },
+      // A trial's application keeps the tasks and work done in it.
+      NOT: { trial: { is: { status: "PAID" } } },
       OR: [
         { payment: { is: null } },
         { payment: { is: { status: { not: "PAID" } } } },

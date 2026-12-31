@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import { gradeStep, type Feedback, type Submission } from "@/lib/office-life/grade";
 import { castFromOfficeLifeContent, defaultOfficeLifeContent, interviewScript, parseOfficeLifeContent, personalizeOfficeLifeContent, roleForTrack, type OfficeLifeContent } from "@/lib/office-life/content";
 import { scheduleToDate } from "@/lib/task-schedule";
@@ -36,7 +37,7 @@ async function internContext(userId: string) {
       where: {
         studentId: userId,
         status: { not: "REMOVED" },
-        payment: { is: { status: "PAID" } },
+        AND: [workspaceAccess()],
       },
       orderBy: [{ level: { rank: "desc" } }, { createdAt: "desc" }],
       select: { id: true, selfPacedStartDate: true, programId: true, levelId: true, level: { select: { name: true, rank: true } }, program: { select: { name: true } }, cohort: { select: { id: true, name: true, startDate: true, endDate: true } } },

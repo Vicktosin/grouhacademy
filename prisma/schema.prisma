@@ -603,6 +603,7 @@ model InternshipApplication {
   program        InternshipProgram      @relation(fields: [programId], references: [id])
   cohort         InternshipCohort?      @relation(fields: [cohortId], references: [id], onDelete: SetNull)
   payment        InternshipPayment?
+  trial          InternshipTrial?
   attempts       AssessmentAttempt[]
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
@@ -661,6 +662,24 @@ model InternshipPayment {
   affiliateSplit Json?
 
   affiliateCommission AffiliateCommission?
+}
+
+// A paid trial of the internship before the acceptance fee (lib/internship-trial).
+model InternshipTrial {
+  id            String                  @id @default(cuid())
+  applicationId String                  @unique
+  application   InternshipApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reference     String                  @unique
+  amount        Int
+  currency      String                  @default("NGN")
+  status        InternshipPaymentStatus @default(PENDING)
+  paidAt        DateTime?
+  endsAt        DateTime?
+  // Set when the trial weeks' tasks were finished before endsAt: closes it.
+  completedAt   DateTime?
+  refundedAt    DateTime?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 }
 
 model AssessmentAttempt {

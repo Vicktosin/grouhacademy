@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 import { activatePromotion } from "@/lib/internship-progression";
 import { recordAffiliateCommission } from "@/lib/affiliates";
 import { settleLearningModeOnPayment } from "@/lib/learning-mode";
+import { isTrialTransaction, settleTrialPayment } from "@/lib/trial-payments";
 
 export async function GET(request: Request) {
   const reference = new URL(request.url).searchParams.get("reference");
@@ -33,6 +34,19 @@ export async function GET(request: Request) {
         { message: "Payment was not successful." },
         { status: 402 },
       );
+    }
+
+    if (data.data.reference === reference && isTrialTransaction(data.data)) {
+      const trial = await settleTrialPayment(data.data);
+      if (!trial.ok)
+        return NextResponse.json({ message: trial.message }, { status: 400 });
+      return NextResponse.json({
+        status: "success",
+        plan: "trial",
+        amount: trial.amount,
+        currency: data.data.currency,
+        programName: trial.programName,
+      });
     }
 
     const applicationId = data.data.metadata?.applicationId as

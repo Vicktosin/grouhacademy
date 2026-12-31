@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/route-guards";
 import { getPrisma } from "@/lib/prisma";
 import { getAcceptanceFee, getOpenLevels } from "@/lib/internship-levels";
+import { TRIAL, canStartTrial, feeAfterTrial, trialCredit, trialStatus } from "@/lib/internship-trial";
 
 export async function GET() {
   const userId = await getCurrentUserId();
@@ -17,7 +18,7 @@ export async function GET() {
   try {
     const application = await prisma.internshipApplication.findFirst({
       where: { studentId: userId },
-      include: { program: true, payment: true, level: true },
+      include: { program: true, payment: true, level: true, trial: true },
       orderBy: { createdAt: "desc" },
     });
     if (!application) {
@@ -26,6 +27,24 @@ export async function GET() {
         { status: 404 },
       );
     }
+
+    // What's left to pay (a trial's price counts towards the fee), and the
+    // trial: one they can start, or the one they're on or have finished.
+    const feePaid = application.payment?.status === "PAID";
+    const levelFee = (await getAcceptanceFee(application.programId, application.levelId)) ?? 0;
+    const status = feePaid ? null : trialStatus(application.trial);
+    const payment = {
+      acceptanceFee: feePaid ? levelFee : feeAfterTrial(levelFee, await trialCredit(userId)),
+      acceptanceFeePaid: feePaid,
+      trialOffer: !feePaid && (await canStartTrial(application, levelFee)) ? TRIAL : null,
+      trial: status && {
+        status,
+        endsAt: application.trial!.endsAt,
+        finishedTasks: Boolean(application.trial!.completedAt),
+        paid: application.trial!.amount,
+        weeks: TRIAL.weeks,
+      },
+    };
 
     // An application can move to another level before it's paid, so only
     // attempts at its current level count.
@@ -55,10 +74,7 @@ export async function GET() {
         score: null,
         totalQuestions: null,
         passed: false,
-        acceptanceFee:
-          (await getAcceptanceFee(application.programId, application.levelId)) ??
-          0,
-        acceptanceFeePaid: application.payment?.status === "PAID",
+        ...payment,
         answerReview: [],
       });
     }
@@ -127,10 +143,7 @@ export async function GET() {
       score: attempt.score,
       totalQuestions: attempt.totalQuestions,
       passed: Boolean(passedAttempt),
-      acceptanceFee:
-        (await getAcceptanceFee(application.programId, application.levelId)) ??
-        0,
-      acceptanceFeePaid: application.payment?.status === "PAID",
+      ...payment,
       answerReview,
     });
   } catch (error) {

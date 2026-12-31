@@ -1,10 +1,12 @@
 import { getPrisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/route-guards";
 import { getAcceptanceFee } from "@/lib/internship-levels";
+import { closeFinishedTrial, feeAfterTrial, trialCredit, trialStatus, workspaceAccess } from "@/lib/internship-trial";
 import { effectiveLearningMode } from "@/lib/learning-mode-rules";
 
 export type InternshipAccessStatus = {
   hasApplication: boolean;
+  /** Has the workspace: the fee is paid, or a trial is running. */
   acceptanceFeePaid: boolean;
   assessmentPassed: boolean;
   programName: string | null;
@@ -13,6 +15,8 @@ export type InternshipAccessStatus = {
   premiumTier: "NONE" | "TIER_100K" | "TIER_400K";
   /** Paid but hasn't chosen self-paced or cohort yet (/internship/choose). */
   needsLearningModeChoice: boolean;
+  /** On a trial (or it has ended): when it ends and what's left to pay. */
+  trial?: { status: "active" | "ended"; endsAt: string; balance: number | null } | null;
 };
 
 export async function getInternshipAccessStatus(
@@ -25,6 +29,7 @@ export async function getInternshipAccessStatus(
     include: {
       program: { select: { name: true } },
       payment: { select: { status: true, currency: true } },
+      trial: { select: { status: true, endsAt: true, completedAt: true, refundedAt: true } },
       attempts: { where: { status: "PASSED" }, select: { id: true }, take: 1 },
     },
     orderBy: { createdAt: "desc" },
@@ -43,17 +48,21 @@ export async function getInternshipAccessStatus(
     };
   }
 
-  const acceptanceFeePaid = application.payment?.status === "PAID";
+  const feePaid = application.payment?.status === "PAID";
+  let trial = feePaid ? null : trialStatus(application.trial);
+  if (trial === "active" && (await closeFinishedTrial(application))) trial = "ended";
+  const acceptanceFeePaid = feePaid || trial === "active";
+  // Only the paywall and a trial show it, so it isn't looked up once the fee
+  // is paid (this runs on every internship page's shell request).
+  const fee = feePaid ? null : await getAcceptanceFee(application.programId, application.levelId);
+  const due = fee === null ? null : feeAfterTrial(fee, await trialCredit(userId));
   return {
     hasApplication: true,
     acceptanceFeePaid,
     programName: application.program.name,
     assessmentPassed: application.attempts.length > 0,
-    // Only the paywall shows it, so it isn't looked up once the fee is paid
-    // (this runs on every internship page's shell request).
-    acceptanceFeeAmount: acceptanceFeePaid
-      ? null
-      : await getAcceptanceFee(application.programId, application.levelId),
+    acceptanceFeeAmount: acceptanceFeePaid ? null : due,
+    trial: trial && { status: trial, endsAt: application.trial!.endsAt!.toISOString(), balance: due },
     currency: application.payment?.currency ?? "NGN",
     premiumTier: application.premiumTier,
     needsLearningModeChoice:
@@ -74,17 +83,19 @@ export async function isPremiumIntern(userId: string) {
 export async function hasInternshipWorkspaceAccess(
   userId: string,
 ): Promise<boolean> {
-  const application = await getPrisma().internshipApplication.findFirst({
+  const applications = await getPrisma().internshipApplication.findMany({
     where: {
       studentId: userId,
       // An intern an admin removed has no workspace until restored.
       status: { not: "REMOVED" },
-      payment: { is: { status: "PAID" } },
+      AND: [workspaceAccess()],
     },
-    select: { id: true },
+    select: { id: true, studentId: true, payment: { select: { status: true } } },
   });
-
-  return Boolean(application);
+  if (applications.some((application) => application.payment?.status === "PAID")) return true;
+  // On a trial: it closes as soon as its weeks' tasks are done.
+  for (const application of applications) if (!(await closeFinishedTrial(application))) return true;
+  return false;
 }
 
 /**
@@ -106,6 +117,7 @@ export async function internshipWorkspaceRedirect(userId: string): Promise<strin
     include: {
       // Only attempts at the application's current level: an applicant
       // who moved to a lower level hasn't sat that level's exam yet.
+      trial: { select: { status: true, endsAt: true, completedAt: true, refundedAt: true } },
       attempts: {
         where: { status: { in: ["PASSED", "FAILED", "IN_PROGRESS"] } },
         select: { status: true, assessment: { select: { levelId: true } } },
@@ -114,6 +126,8 @@ export async function internshipWorkspaceRedirect(userId: string): Promise<strin
     },
     orderBy: { createdAt: "desc" },
   });
+  // Their trial is over: the payment page says so and takes the balance.
+  if (trialStatus(application?.trial)) return "/internship/payment";
   const currentAttempt = application?.attempts.find(
     (attempt) => attempt.assessment?.levelId === application.levelId,
   );

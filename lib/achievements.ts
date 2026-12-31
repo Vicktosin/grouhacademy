@@ -1,5 +1,6 @@
 import type { AchievementTrigger, Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import {
   meetsConditions,
   renderAchievementText,
@@ -386,7 +387,7 @@ export async function awardLabAchievement(userId: string, scenarioId: string) {
       : null;
 
   const application = await prisma.internshipApplication.findFirst({
-    where: { studentId: userId, payment: { status: "PAID" } },
+    where: { studentId: userId, AND: [workspaceAccess()] },
     orderBy: [{ level: { rank: "desc" } }, { createdAt: "desc" }],
     select: { programId: true, levelId: true, level: { select: { name: true } }, program: { select: { name: true } } },
   });

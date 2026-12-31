@@ -20,6 +20,10 @@ type Result = {
   assessmentTaken: boolean;
   acceptanceFee: number;
   acceptanceFeePaid: boolean;
+  /** Set when they can start the trial instead of paying in full. */
+  trialOffer: { amount: number; days: number; weeks: number } | null;
+  /** The trial they're on, or that has ended. */
+  trial: { status: "active" | "ended"; endsAt: string; finishedTasks: boolean; paid: number; weeks: number } | null;
 };
 
 type Promo = { code: string; acceptanceFee: number };
@@ -27,7 +31,7 @@ type Promo = { code: string; acceptanceFee: number };
 export default function InternshipPaymentPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState<"full" | "trial" | null>(null);
   const [error, setError] = useState("");
   const [promoInput, setPromoInput] = useState("");
   const [promo, setPromo] = useState<Promo | null>(null);
@@ -81,26 +85,29 @@ export default function InternshipPaymentPage() {
 
   const fee = promo?.acceptanceFee ?? result?.acceptanceFee ?? 0;
 
-  async function payAcceptanceFee() {
+  async function pay(plan: "full" | "trial") {
+    const amount = plan === "trial" ? (result?.trialOffer?.amount ?? 0) : fee;
     // Reported before the Paystack redirect so the event isn't cut off.
     if (result) {
       trackMetaEvent("InitiateCheckout", {
-        value: fee,
+        value: amount,
         currency: "NGN",
       });
       sendGAEvent("event", "begin_checkout", {
-        value: fee,
+        value: amount,
         currency: "NGN",
-        items: [{ item_name: `${result.programName} acceptance fee` }],
+        items: [{ item_name: `${result.programName} ${plan === "trial" ? "7-day trial" : "acceptance fee"}` }],
       });
     }
-    setPaying(true);
+    setPaying(plan);
     setError("");
     try {
       const response = await fetch("/api/internship/payment/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(promo ? { promoCode: promo.code } : {}),
+        body: JSON.stringify(
+          plan === "trial" ? { plan } : promo ? { promoCode: promo.code } : {},
+        ),
       });
       const data = await response.json();
       if (!response.ok || !data.authorization_url)
@@ -112,7 +119,7 @@ export default function InternshipPaymentPage() {
           ? paymentError.message
           : "Payment could not be initialized.",
       );
-      setPaying(false);
+      setPaying(null);
     }
   }
 
@@ -174,6 +181,8 @@ export default function InternshipPaymentPage() {
       </div>
     );
 
+  const { trial, trialOffer } = result;
+
   return (
     <div className="mx-auto max-w-xl space-y-5 py-8 sm:py-12">
       <div className="rounded-2xl bg-white p-6 shadow-[0_8px_24px_rgba(28,29,82,0.09)] sm:p-8">
@@ -186,10 +195,22 @@ export default function InternshipPaymentPage() {
               Your next step
             </p>
             <h1 className="mt-1 text-2xl font-bold text-[#1C1D52]">
-              Pay your acceptance fee
+              {trial?.status === "ended"
+                ? "Your trial has ended"
+                : trial
+                  ? "Get full access"
+                  : "Pay your acceptance fee"}
             </h1>
             <p className="mt-2 text-sm text-slate-500">
-              {result.assessmentTaken && result.scorePercent !== null
+              {trial
+                ? `${
+                    trial.status === "active"
+                      ? `Your trial runs until ${new Date(trial.endsAt).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true })}.`
+                      : trial.finishedTasks
+                        ? `Well done, you've finished Week 1 and Week ${trial.weeks}!`
+                        : "Your 7 days are up."
+                  } Pay the balance to carry on with your ${result.programName} internship. All your work is saved.`
+                : result.assessmentTaken && result.scorePercent !== null
                 ? `You scored ${result.scorePercent}% on your optional ${result.programName} skills assessment.`
                 : `Your ${result.programName} application is ready. Complete your payment to begin.`}
             </p>
@@ -197,7 +218,9 @@ export default function InternshipPaymentPage() {
         </div>
         <div className="mt-7 rounded-xl bg-[#1C1D52] p-5 text-white">
           <div className="flex items-end justify-between gap-4">
-            <span className="text-xs text-white/70">Acceptance fee</span>
+            <span className="text-sm font-semibold text-white/85">
+              {trial ? "Balance to pay" : trialOffer ? "One-time payment" : "Acceptance fee"}
+            </span>
             <span className="text-right">
               {promo && (
                 <s className="mr-2 text-sm text-white/60">
@@ -208,8 +231,9 @@ export default function InternshipPaymentPage() {
             </span>
           </div>
           <p className="mt-3 text-[11px] leading-5 text-white/65">
-            This one-time payment unlocks your internship workspace. The skills
-            assessment is optional and does not affect your application.
+            {trial
+              ? `The ₦${trial.paid.toLocaleString()} you paid for the trial has been taken off your fee.`
+              : "This one-time payment unlocks your full internship. The skills assessment is optional and does not affect your application."}
           </p>
           {promo ? (
             <div
@@ -226,7 +250,7 @@ export default function InternshipPaymentPage() {
                   setPromo(null);
                   setPromoInput("");
                 }}
-                disabled={paying}
+                disabled={Boolean(paying)}
                 className="shrink-0 px-1 py-2 text-xs font-semibold text-white/80 underline underline-offset-4"
               >
                 Remove
@@ -236,7 +260,7 @@ export default function InternshipPaymentPage() {
             <form onSubmit={applyPromo} className="mt-5">
               <label
                 htmlFor="promo-code"
-                className="text-xs font-semibold text-white/80"
+                className="text-base font-bold text-[#5FBB46]"
               >
                 Have a promo code?
               </label>
@@ -251,14 +275,14 @@ export default function InternshipPaymentPage() {
                   placeholder="Enter code"
                   autoComplete="off"
                   maxLength={60}
-                  disabled={paying}
+                  disabled={Boolean(paying)}
                   aria-invalid={Boolean(promoError)}
                   aria-describedby={promoError ? "promo-error" : undefined}
                   className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2.5 text-base text-[#1C1D52] placeholder:text-slate-500 sm:text-sm"
                 />
                 <button
                   type="submit"
-                  disabled={checkingPromo || paying || !promoInput.trim()}
+                  disabled={checkingPromo || Boolean(paying) || !promoInput.trim()}
                   className="shrink-0 rounded-lg border border-white/50 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-60"
                 >
                   {checkingPromo ? "Checking…" : "Apply"}
@@ -277,11 +301,11 @@ export default function InternshipPaymentPage() {
           )}
           <button
             type="button"
-            onClick={payAcceptanceFee}
-            disabled={paying || checkingPromo}
+            onClick={() => pay("full")}
+            disabled={Boolean(paying) || checkingPromo}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#5FBB46] px-4 py-3 text-xs font-bold text-[#14204f] disabled:cursor-wait disabled:opacity-60"
           >
-            {paying ? (
+            {paying === "full" ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Connecting to Paystack…
@@ -289,11 +313,54 @@ export default function InternshipPaymentPage() {
             ) : (
               <>
                 <LockKeyhole className="h-4 w-4" />
-                Pay acceptance fee
+                {trial ? "Pay the balance" : "Pay acceptance fee"}
               </>
             )}
           </button>
         </div>
+        {trialOffer && !promo && (
+          <div className="mt-4 rounded-xl border-2 border-[#5FBB46] p-5">
+            <div className="flex items-end justify-between gap-4">
+              <h2 className="text-sm font-bold text-[#1C1D52]">
+                {trialOffer.days}-day trial
+              </h2>
+              <strong className="text-2xl text-[#1C1D52]">
+                ₦{trialOffer.amount.toLocaleString()}
+              </strong>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-600">
+              Get into your office and do Week 1 and Week {trialOffer.weeks} of
+              your internship. The trial ends after {trialOffer.days} days, or
+              when you finish Week {trialOffer.weeks}. To continue, pay the
+              balance of ₦
+              {(result.acceptanceFee - trialOffer.amount).toLocaleString()}. You
+              won&apos;t be charged automatically.
+            </p>
+            <button
+              type="button"
+              onClick={() => pay("trial")}
+              disabled={Boolean(paying) || checkingPromo}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#1C1D52] px-4 py-3 text-xs font-bold text-[#1C1D52] disabled:cursor-wait disabled:opacity-60"
+            >
+              {paying === "trial" ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Connecting to Paystack…
+                </>
+              ) : (
+                `Start ${trialOffer.days}-day trial for ₦${trialOffer.amount.toLocaleString()}`
+              )}
+            </button>
+          </div>
+        )}
+        {trial?.status === "active" && (
+          <Link
+            href="/internship/dashboard/office"
+            className="mt-4 block py-2 text-center text-sm font-semibold text-[#1C1D52] underline underline-offset-4"
+          >
+            Back to my office
+          </Link>
+        )}
       </div>
 
       <InternshipIntroVideoCard />

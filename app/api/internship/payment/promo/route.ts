@@ -3,6 +3,7 @@ import { getCurrentUserId } from "@/lib/route-guards";
 import { getPrisma } from "@/lib/prisma";
 import { getAcceptanceFee } from "@/lib/internship-levels";
 import { applyPromoCode } from "@/lib/promo-codes";
+import { feeAfterTrial, trialCredit } from "@/lib/internship-trial";
 
 // Shows the applicant their fee with a promo code. Nothing is saved: the code
 // is sent again, and checked again, when they pay.
@@ -37,7 +38,11 @@ export async function POST(request: Request) {
         { status: 404 },
       );
 
-    const promo = applyPromoCode(code, application, usualFee);
+    const promo = applyPromoCode(
+      code,
+      application,
+      feeAfterTrial(usualFee, await trialCredit(userId)),
+    );
     if ("error" in promo)
       return NextResponse.json({ message: promo.error }, { status: 400 });
     return NextResponse.json(promo);

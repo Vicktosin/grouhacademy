@@ -13,6 +13,7 @@ import {
   type PaystackWebhookEvent,
 } from "@/lib/paystack-webhook";
 import { activatePromotion } from "@/lib/internship-progression";
+import { isTrialTransaction, refundTrial, settleTrialPayment } from "@/lib/trial-payments";
 
 export function isValidPaystackSignature(
   rawBody: string,
@@ -91,11 +92,18 @@ export async function POST(request: Request) {
         verifyTransaction(reference) as ReturnType<
           Parameters<typeof handlePaystackWebhookEvent>[1]["verify"]
         >,
-      settle: (event) =>
-        settleSuccessfulPaystackPayment(
+      async settle(event) {
+        const transaction = event.data as Parameters<typeof settleTrialPayment>[0];
+        if (isTrialTransaction(transaction)) {
+          const trial = await settleTrialPayment(transaction);
+          if (!trial.ok) console.warn("[paystack-webhook] Trial not started.", { reference: transaction.reference, message: trial.message });
+          return { updatedInternshipPayment: false, reason: trial.ok ? "trial" : "trial_mismatch" };
+        }
+        return settleSuccessfulPaystackPayment(
           prisma as unknown as PaystackSettlementPrisma,
           event as PaystackWebhookEvent,
-        ),
+        );
+      },
       async afterInternshipPaid(reference) {
         const paid = await prisma.internshipPayment.findUnique({
           where: { reference },
@@ -111,8 +119,8 @@ export async function POST(request: Request) {
           console.error("[paystack-webhook] Promotion activation failed.", error),
         );
       },
-      reverse: (reference, reason) =>
-        reverseAffiliateCommissionForReference(reference, reason),
+      reverse: async (reference, reason) =>
+        (await refundTrial(reference)) || reverseAffiliateCommissionForReference(reference, reason),
     });
     console.info("[paystack-webhook] Handled event.", {
       event: payload.event,

@@ -1,5 +1,6 @@
 import { LearnerAudience, Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import { getInternTaskContext } from "@/lib/intern-tasks";
 import { getInternTasksWithOfficeLife } from "@/lib/office-life/task-list";
 import type { InternshipTaskItem } from "@/lib/internship-data";
@@ -109,10 +110,10 @@ const applicationSelect = {
   simulation: { include: { company: { select: companySelect } } },
 } as const;
 
-/** The learner's newest paid application (the one their tasks come from). */
+/** The learner's newest application with access (the one their tasks come from). */
 async function currentApplication(userId: string) {
   return getPrisma().internshipApplication.findFirst({
-    where: { studentId: userId, status: { not: "REMOVED" }, payment: { is: { status: "PAID" } } },
+    where: { studentId: userId, status: { not: "REMOVED" }, AND: [workspaceAccess()] },
     orderBy: { createdAt: "desc" },
     select: applicationSelect,
   });
@@ -158,7 +159,7 @@ export async function loadSimulation(userId: string) {
 export async function simulationSummary(userId: string) {
   if (!(await simulationEnabledFor(userId))) return { enabled: false, needsChoice: false, unread: 0 };
   const application = await getPrisma().internshipApplication.findFirst({
-    where: { studentId: userId, status: { not: "REMOVED" }, payment: { is: { status: "PAID" } } },
+    where: { studentId: userId, status: { not: "REMOVED" }, AND: [workspaceAccess()] },
     orderBy: { createdAt: "desc" },
     select: { simulation: { select: { id: true } } },
   });

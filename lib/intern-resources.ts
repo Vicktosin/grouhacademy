@@ -1,5 +1,6 @@
 import { InternResourceStatus, RoleName } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 
 // Internship Resources: the interns' mini LMS. Interns reach a resource only
 // through their track (InternshipProgram), never through the student-side
@@ -47,7 +48,7 @@ export type InternTrackAccess = { programId: string; rank: number };
 /**
  * The tracks an intern may see resources for, with their level in each:
  * every application that has unlocked the internship workspace (acceptance
- * fee paid), matching
+ * fee paid, or on a trial), matching
  * hasInternshipWorkspaceAccess(). An intern has one application per level,
  * so the highest such level per track wins.
  */
@@ -58,7 +59,7 @@ export async function getInternTrackAccess(
     where: {
       studentId: userId,
       status: { not: "REMOVED" },
-      payment: { is: { status: "PAID" } },
+      AND: [workspaceAccess()],
     },
     select: { programId: true, level: { select: { rank: true } } },
   });

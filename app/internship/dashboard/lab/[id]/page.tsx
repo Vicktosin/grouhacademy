@@ -1,5 +1,6 @@
 "use client";
 
+import { announceWorkSubmitted } from "@/lib/trial-events";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -269,6 +270,7 @@ async function sendSubmission(
       message: { text: body?.error ?? "Unable to submit.", error: true },
     };
   checkForAchievements();
+  announceWorkSubmitted();
   const attempt = body.attempt as Attempt;
   const run = body.run as InternAutomationLab["runs"][number] | undefined;
   const backendRun = body.backendRun as InternBackendLab["runs"][number] | undefined;

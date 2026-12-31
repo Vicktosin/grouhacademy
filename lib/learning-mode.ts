@@ -44,6 +44,7 @@ const applicationSelect = {
   switchedToCohortAt: true,
   selfPacedStartDate: true,
   payment: { select: { status: true } },
+  trial: { select: { status: true } },
   program: { select: { name: true, excludeFromSelfPacedAndPools: true } },
   level: { select: { name: true } },
   cohort: { select: { name: true, startDate: true, endDate: true } },
@@ -121,6 +122,16 @@ async function joinCohort(application: Application, db: PrismaClient, { joining 
   return cohortId;
 }
 
+/**
+ * A trial is always self-paced: its days start at once, and a cohort may be
+ * weeks away. After paying in full they may still switch to the next cohort.
+ */
+export async function startTrialLearning(applicationId: string, db: PrismaClient = getPrisma()) {
+  const application = await db.internshipApplication.findUnique({ where: { id: applicationId }, select: applicationSelect });
+  if (!application || application.payment?.status === "PAID" || application.cohortId) return;
+  await startSelfPaced(application, db);
+}
+
 export type ChooseResult = { ok: true; mode: LearningModeValue; cohortId: string | null } | { ok: false; error: string };
 
 /** The intern's choice on the choice screen. */
@@ -151,6 +162,7 @@ export async function chooseLearningMode(userId: string, mode: LearningModeValue
 export async function switchToCohort(userId: string, db: PrismaClient = getPrisma()): Promise<ChooseResult> {
   const application = await currentApplication(userId, db);
   if (!application) return { ok: false, error: "No internship application found." };
+  if (application.payment?.status !== "PAID") return { ok: false, error: "Pay your acceptance fee to join a cohort." };
   const [policy, nextCohort] = await Promise.all([
     learningModePolicy(db),
     nextUpcomingCohort(application.programId, application.levelId, db),
@@ -259,7 +271,8 @@ export async function saveOnboardingLearningMode(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const application = await db.internshipApplication.findUnique({ where: { id: applicationId }, select: applicationSelect });
   if (!application) return { ok: false, error: "No internship application found." };
-  if (application.payment?.status === "PAID") return { ok: true };
+  // Already learning (a trial is self-paced): onboarding again changes nothing.
+  if (application.payment?.status === "PAID" || application.trial?.status === "PAID") return { ok: true };
   const [policy, nextCohort] = await Promise.all([
     learningModePolicy(db),
     nextUpcomingCohort(application.programId, application.levelId, db),

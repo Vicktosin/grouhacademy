@@ -39,6 +39,8 @@ export const certificateApplicationInclude = {
   program: true,
   cohort: true,
   level: true,
+  payment: { select: { status: true } },
+  trial: { select: { id: true } },
 } as const;
 
 /** The intern's current application: their newest one. */
@@ -100,6 +102,13 @@ export async function checkCertificate(
 ): Promise<CertificateCheck> {
   const existing = await findCertificate(application);
   if (existing) return { eligible: true, certificateId: existing.id };
+
+  // A trial never earns a certificate, even one that finished every task.
+  if (application.trial && application.payment?.status !== "PAID")
+    return {
+      eligible: false,
+      reason: "Pay the rest of your acceptance fee to work towards your certificate.",
+    };
 
   const { cohort } = application;
 

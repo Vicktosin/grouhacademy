@@ -62,7 +62,7 @@ export async function deletionSummary(userId: string, db: Db = getPrisma()): Pro
       isPreview: true,
       roles: { select: { role: { select: { name: true } } } },
       internshipApplications: {
-        select: { program: { select: { name: true } }, level: { select: { name: true } }, payment: { select: { amount: true, status: true, paidAt: true } } },
+        select: { program: { select: { name: true } }, level: { select: { name: true } }, payment: { select: { amount: true, status: true, paidAt: true } }, trial: { select: { amount: true, status: true } } },
       },
       payments: { where: paid, select: { amount: true } },
       instructorProfile: { select: { id: true } },
@@ -116,7 +116,8 @@ export async function deletionSummary(userId: string, db: Db = getPrisma()): Pro
     paidAmount:
       user.payments.reduce((sum, item) => sum + item.amount, 0) +
       user.internshipApplications.reduce(
-        (sum, { payment }) => sum + (payment && (payment.status === "PAID" || payment.paidAt) ? payment.amount : 0),
+        (sum, { payment, trial }) =>
+          sum + (payment && (payment.status === "PAID" || payment.paidAt) ? payment.amount : 0) + (trial?.status === "PAID" ? trial.amount : 0),
         0,
       ),
     blockedReason,
@@ -175,7 +176,7 @@ export async function deleteLearnerAccount(
         where: { id: userId },
         select: {
           avatarUrl: true,
-          internshipApplications: { select: { id: true, payment: { select: { status: true, paidAt: true } } } },
+          internshipApplications: { select: { id: true, payment: { select: { status: true, paidAt: true } }, trial: { select: { status: true } } } },
           testimonials: { select: { voiceNoteUrl: true, flyerUrl: true } },
         },
       });
@@ -223,7 +224,7 @@ export async function deleteLearnerAccount(
       await tx.internshipFollowUp.deleteMany({ where: own });
       await tx.internTestimonial.deleteMany({ where: { OR: [own, { userId }] } });
 
-      const paidIds = user.internshipApplications.filter(({ payment }) => payment && (payment.status === "PAID" || payment.paidAt)).map(({ id }) => id);
+      const paidIds = user.internshipApplications.filter(({ payment, trial }) => (payment && (payment.status === "PAID" || payment.paidAt)) || trial?.status === "PAID").map(({ id }) => id);
       const paidCourses = await tx.payment.count({ where: { userId, ...paid } });
       if (paidIds.length || paidCourses) {
         const id = randomUUID();

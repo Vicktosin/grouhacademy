@@ -1,4 +1,5 @@
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import { getInternshipAccessStatus } from "@/lib/internship-access";
 import { officeLifeProgress, type OfficeLifeProgress } from "@/lib/office-life/server";
 import { learnerTasks, simulationSummary } from "@/lib/simulation/server";
@@ -83,7 +84,7 @@ export async function guideFor(userId: string, preview: boolean): Promise<Guide>
 
   if (office.allDone) {
     const application = await getPrisma().internshipApplication.findFirst({
-      where: { studentId: userId, status: { not: "REMOVED" }, payment: { is: { status: "PAID" } } },
+      where: { studentId: userId, status: { not: "REMOVED" }, AND: [workspaceAccess()] },
       orderBy: { createdAt: "desc" },
       select: { id: true, simulation: { select: { status: true } } },
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { announceWorkSubmitted } from "@/lib/trial-events";
 import { ArrowLeft, Check, ClipboardList, Clock, Lock, Mail, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FullscreenToggle } from "@/components/FullscreenFrame";
@@ -136,6 +137,8 @@ export default function OfficeLifeDesk({ initial, onBack }: { initial: DayData; 
       const data = await response?.json().catch(() => null);
       if (!response?.ok) return data?.error ?? "That didn't go through. Check your connection and try again.";
       const next = data as DayData;
+      // The day's last step can finish a week of tasks.
+      if (next.steps.every((step) => !step.available)) announceWorkSubmitted();
       // When the work moves to a new step, open the app it needs.
       const before = day.steps.find((step) => step.available)?.id;
       const after = next.steps.find((step) => step.available);

@@ -1,5 +1,6 @@
 "use client";
 
+import { announceWorkSubmitted } from "@/lib/trial-events";
 import PageGuide from "@/components/onboarding/PageGuide";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -431,6 +432,7 @@ function TaskCard({
         throw new Error(body?.error ?? "Unable to submit your work.");
       setMessage({ ok: true, text: "Submitted. Your mentor will review it." });
       checkForAchievements();
+      announceWorkSubmitted();
       await onSubmitted();
     } catch (submitError) {
       setMessage({

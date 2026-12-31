@@ -59,6 +59,10 @@ type DashboardData = {
   announcements?: { title: string; postedLabel: string }[];
 };
 
+/** Paid, or on the 7-day trial. */
+const hasAccess = (data: DashboardData) =>
+  data.paymentStatus === "PAID" || data.paymentStatus === "TRIAL";
+
 const assessmentLabels: Record<string, string> = {
   UNDER_REVIEW: "Submitted · Under review",
   OBJECTIVE_SUBMITTED: "In progress (optional)",
@@ -130,7 +134,7 @@ export default function InternshipDashboardPage() {
     <InternshipShell>
       <LevelCompleteModal />
       {/* First visit: what the internship is, then an offer of a tour. */}
-      <InternWelcome autoOpen={data.paymentStatus === "PAID"} />
+      <InternWelcome autoOpen={hasAccess(data)} />
       <div className="space-y-5">
         {/* Self-paced, waiting for a cohort, or a cohort about to start. */}
         <LearningModeCard learning={data.learning ?? null} />
@@ -150,18 +154,18 @@ export default function InternshipDashboardPage() {
                   Payment:{" "}
                   <strong
                     className={
-                      data.paymentStatus === "PAID"
+                      hasAccess(data)
                         ? "text-[#5FBB46]"
                         : "text-amber-600"
                     }
                   >
-                    {data.paymentStatus === "PAID" ? "Paid" : "Pending"}
+                    {data.paymentStatus === "TRIAL" ? "7-day trial" : data.paymentStatus === "PAID" ? "Paid" : "Pending"}
                   </strong>{" "}
                   · Assessment:{" "}
                   <strong className="text-[#1C1D52]">{assessmentLabel}</strong>
                 </p>
               </div>
-              {data.paymentStatus !== "PAID" ? (
+              {!hasAccess(data) ? (
                 <Link
                   href="/internship/payment"
                   className="rounded-lg bg-[#5FBB46] px-4 py-2.5 text-center text-xs font-bold text-[#14204f]"
@@ -192,7 +196,7 @@ export default function InternshipDashboardPage() {
 
         {data.program && <RecommendedResources />}
 
-        {data.paymentStatus === "PAID" && (
+        {hasAccess(data) && (
           <GettingStarted passedFirstTask={(data.stats?.completedTasks ?? 0) > 0} />
         )}
         {data.program && (

@@ -11,6 +11,7 @@ import { WhatsAppIcon } from "./CommunityInvite";
 import DashboardBanner from "./DashboardBanner";
 import InternTour from "./onboarding/InternTour";
 import PreviewBanner from "./PreviewBanner";
+import TrialBanner, { type TrialInfo } from "./TrialBanner";
 import AchievementCelebration from "./AchievementCelebration";
 import AnnouncementPopup from "./AnnouncementPopup";
 import GraduationModal from "./graduation/GraduationModal";
@@ -36,6 +37,7 @@ type AccessStatus = {
   acceptanceFeeAmount: number | null;
   currency: string | null;
   needsLearningModeChoice?: boolean;
+  trial?: TrialInfo | null;
 };
 
 export default function InternshipShell({
@@ -154,6 +156,7 @@ export default function InternshipShell({
           <InternshipSidebar />
         </aside>
         <main className="min-w-0 flex-1 overflow-x-clip py-2">
+          {status?.trial?.status === "active" && !isExemptRoute && <TrialBanner trial={status.trial} />}
           {/* Sabi, the guide: what to do now, on every page. */}
           {status?.acceptanceFeePaid && !showPaywall && <GuideBanner />}
           {status?.acceptanceFeePaid && !showPaywall && <OfficeNotifier />}
@@ -215,9 +218,9 @@ export default function InternshipShell({
             </button>
             <Link
               href="/internship/payment"
-              className="mt-2 inline-flex px-3 py-2.5 text-sm font-semibold text-[#1C1D52] underline underline-offset-4"
+              className="mt-2 inline-flex px-3 py-2.5 text-base font-bold text-[#2f7a22] underline underline-offset-4"
             >
-              Have a promo code?
+              Have a promo code, or want a 7-day trial?
             </Link>
             <p className="mt-2 text-[10px] text-slate-400">
               This screen stays active until your payment is confirmed and your

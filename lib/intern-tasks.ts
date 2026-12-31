@@ -1,5 +1,6 @@
 import { SubmissionStatus } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { workspaceAccess } from "@/lib/internship-trial";
 import type {
   InternshipTaskItem,
   TaskStatusLabel,
@@ -49,7 +50,7 @@ export async function getInternTaskContext(userId: string) {
     where: {
       studentId: userId,
       status: { not: "REMOVED" },
-      payment: { is: { status: "PAID" } },
+      AND: [workspaceAccess()],
     },
     orderBy: { createdAt: "desc" },
     select: { id: true, programId: true, levelId: true, cohortId: true, selfPacedStartDate: true },

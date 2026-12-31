@@ -3,6 +3,8 @@ import { getCurrentUserId } from "@/lib/route-guards";
 import { getPrisma } from "@/lib/prisma";
 import { getAcceptanceFee, getEntryLevel } from "@/lib/internship-levels";
 import { applyPromoCode } from "@/lib/promo-codes";
+import { TRIAL, canStartTrial, feeAfterTrial, trialCredit } from "@/lib/internship-trial";
+import { TRIAL_PURPOSE } from "@/lib/trial-payments";
 import { checkoutAffiliateSplit, type AffiliateSplitSnapshot } from "@/lib/affiliates";
 
 function callbackUrl(request: Request) {
@@ -96,16 +98,67 @@ export async function POST(request: Request) {
     }
 
     // Each level of a track has its own fee.
-    const usualFee = await getAcceptanceFee(
+    const levelFee = await getAcceptanceFee(
       application.programId,
       application.levelId,
     );
-    if (usualFee === null) {
+    if (levelFee === null) {
       return NextResponse.json(
         { message: "The fee for this level hasn't been set yet." },
         { status: 409 },
       );
     }
+
+    // The 7-day trial, instead of the fee. Its own record and reference, so it
+    // can never settle (or be mistaken for) the acceptance fee.
+    if (body?.plan === "trial") {
+      if (!(await canStartTrial(application, levelFee)))
+        return NextResponse.json(
+          { message: "The 7-day trial is for new interns who haven't paid before." },
+          { status: 409 },
+        );
+      const reference = `trial_${application.id}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+      const pending = { reference, amount: TRIAL.amount, currency: "NGN", status: "PENDING" as const };
+      const trial = await prisma.internshipTrial.upsert({
+        where: { applicationId: application.id },
+        create: { applicationId: application.id, ...pending },
+        update: {},
+      });
+      // Never resets one that a payment has just started.
+      if (trial.reference !== reference)
+        await prisma.internshipTrial.updateMany({
+          where: { id: trial.id, status: { not: "PAID" } },
+          data: pending,
+        });
+      const response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: user.email,
+          amount: TRIAL.amount * 100,
+          currency: "NGN",
+          reference,
+          metadata: { applicationId: application.id, purpose: TRIAL_PURPOSE },
+          callback_url: callbackUrl(request),
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.status)
+        return NextResponse.json(
+          { message: data?.message || "Paystack rejected the payment request." },
+          { status: 502 },
+        );
+      return NextResponse.json({
+        authorization_url: data.data.authorization_url,
+        reference,
+      });
+    }
+
+    // What they paid for a trial counts towards the fee.
+    const usualFee = feeAfterTrial(levelFee, await trialCredit(userId));
 
     // Only the code comes from the browser; the price it gives is set here. A
     // code that doesn't work stops the payment rather than charging full price.
