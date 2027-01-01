@@ -14,6 +14,13 @@ function callbackUrl(request: Request) {
   ).toString();
 }
 
+/** Where Paystack sends someone who presses cancel. */
+function cancelUrl(request: Request, reference: string) {
+  const url = new URL("/internship/payment", process.env.NEXT_PUBLIC_APP_URL || request.url);
+  url.searchParams.set("cancelled", reference);
+  return url.toString();
+}
+
 export async function POST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) {
@@ -141,7 +148,7 @@ export async function POST(request: Request) {
           amount: TRIAL.amount * 100,
           currency: "NGN",
           reference,
-          metadata: { applicationId: application.id, purpose: TRIAL_PURPOSE },
+          metadata: { applicationId: application.id, purpose: TRIAL_PURPOSE, cancel_action: cancelUrl(request, reference) },
           callback_url: callbackUrl(request),
         }),
       });
@@ -223,6 +230,7 @@ export async function POST(request: Request) {
           metadata: {
             applicationId: application.id,
             purpose: "internship_acceptance_fee",
+            cancel_action: cancelUrl(request, reference),
             ...(promo ? { promoCode: promo.code } : {}),
             ...(split?.metadata ?? {}),
           },

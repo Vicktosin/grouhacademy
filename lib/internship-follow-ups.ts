@@ -176,9 +176,13 @@ export type FollowUpRow = {
   values: FollowUpValues;
 };
 
-/** Everyone to follow up, or just one application when `applicationId` is given. */
+/**
+ * Everyone to follow up, or just one application when `applicationId` is given.
+ * `newcomers` also takes those who only registered: no exam, no payment yet.
+ */
 export async function listFollowUps(
   applicationId?: string,
+  { newcomers = false } = {},
 ): Promise<FollowUpRow[]> {
   const prisma = getPrisma();
   const [questionIds, feeFor, cohorts] = await Promise.all([
@@ -206,15 +210,17 @@ export async function listFollowUps(
         { payment: { is: { status: { not: "PAID" } } } },
       ],
       // Sat the exam, or started paying without it.
-      AND: [
-        {
-          OR: [
-            { attempts: { some: { status: { in: ["PASSED", "FAILED"] } } } },
-            { payment: { isNot: null } },
-            { trial: { isNot: null } },
+      AND: newcomers
+        ? []
+        : [
+            {
+              OR: [
+                { attempts: { some: { status: { in: ["PASSED", "FAILED"] } } } },
+                { payment: { isNot: null } },
+                { trial: { isNot: null } },
+              ],
+            },
           ],
-        },
-      ],
     },
     orderBy: { updatedAt: "desc" },
     include: {
@@ -292,7 +298,7 @@ export async function listFollowUps(
     const passed = attempts.find((attempt) => attempt.status === "PASSED");
     const latest = passed ?? attempts[0];
     // No result at this level: only those who started paying are followed up.
-    if (!latest && !application.payment && !application.trial) continue;
+    if (!newcomers && !latest && !application.payment && !application.trial) continue;
     const stage: FollowUpStageKey = passed ? "PASSED_UNPAID" : latest ? "FAILED" : "NO_EXAM";
 
     const { student } = application;

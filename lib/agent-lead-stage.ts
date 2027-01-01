@@ -6,6 +6,7 @@ export type AgentStage =
   | "FAILED"
   | "PASSED_UNPAID"
   | "PAYMENT_STARTED" // opened the payment page but hasn't paid
+  | "PAYMENT_FAILED" // tried to pay, but it failed or they cancelled
   | "TRIAL"
   | "TRIAL_ENDED"
   | "PAID";
@@ -52,7 +53,11 @@ export function agentStage(
   const started = [payment, trial]
     .filter((row) => row !== null)
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
-  if (started) return { stage: "PAYMENT_STARTED", since: started.updatedAt };
+  if (started)
+    return {
+      stage: started.status === "PENDING" ? "PAYMENT_STARTED" : "PAYMENT_FAILED",
+      since: started.updatedAt,
+    };
 
   // Only results at the level they are applying for count.
   const results = app.attempts.filter(

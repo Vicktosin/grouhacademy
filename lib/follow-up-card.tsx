@@ -7,17 +7,10 @@ import type { FollowUpRow } from "@/lib/internship-follow-ups";
 const NAVY = "#1C1D52";
 const GREEN = "#5FBB46";
 
-function date(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Africa/Lagos",
-  });
-}
-
 export function followUpCardImage(row: FollowUpRow) {
   const passed = row.stage === "PASSED_UNPAID";
+  // Never sat the exam. It is optional, so there is nothing to retake.
+  const noExam = row.stage === "NO_EXAM";
   // The image font may lack the naira sign, so spell the currency out.
   const fee = row.fee === null ? "—" : `NGN ${row.fee.toLocaleString("en-NG")}`;
   const details: Array<[string, string]> = [
@@ -26,17 +19,12 @@ export function followUpCardImage(row: FollowUpRow) {
     [
       "Entrance exam",
       row.score === null
-        ? "—"
+        ? noExam ? "Optional" : "—"
         : `${row.score}%${row.passMark !== null ? `  (pass mark ${row.passMark}%)` : ""}`,
     ],
-    ["Status", passed ? "Passed — awaiting acceptance fee" : "Not passed yet"],
+    ["Status", passed ? "Passed — awaiting acceptance fee" : noExam ? "Registered — awaiting acceptance fee" : "Not passed yet"],
     ["Acceptance fee", fee],
-    [
-      "Next cohort",
-      row.nextCohort
-        ? `Starts ${date(row.nextCohort.startDate)}`
-        : "Starting soon",
-    ],
+    ["Schedule", "Self-paced"],
   ];
 
   return new ImageResponse(
@@ -96,7 +84,7 @@ export function followUpCardImage(row: FollowUpRow) {
             display: "flex",
             marginTop: 24,
             alignSelf: "flex-start",
-            backgroundColor: passed ? GREEN : "#f59e0b",
+            backgroundColor: passed || noExam ? GREEN : "#f59e0b",
             color: NAVY,
             borderRadius: 999,
             padding: "12px 28px",
@@ -104,7 +92,7 @@ export function followUpCardImage(row: FollowUpRow) {
             fontWeight: 700,
           }}
         >
-          {passed ? "You passed the entrance exam" : "So close — try again"}
+          {passed ? "You passed the entrance exam" : noExam ? "Registration received" : "So close — try again"}
         </div>
       </div>
 
@@ -158,15 +146,15 @@ export function followUpCardImage(row: FollowUpRow) {
         <div
           style={{
             display: "flex",
-            backgroundColor: passed ? GREEN : NAVY,
-            color: passed ? NAVY : "white",
+            backgroundColor: passed || noExam ? GREEN : NAVY,
+            color: passed || noExam ? NAVY : "white",
             borderRadius: 20,
             padding: "24px 40px",
             fontSize: 32,
             fontWeight: 800,
           }}
         >
-          {passed
+          {passed || noExam
             ? "Log in and pay your acceptance fee"
             : "Log in and retake the assessment"}
         </div>

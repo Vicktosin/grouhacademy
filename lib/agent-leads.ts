@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { agentStage, type AgentStage } from "@/lib/agent-lead-stage";
 import { toWhatsAppNumber } from "@/lib/follow-up-templates";
 import { firstAnswer, phoneQuestionIds } from "@/lib/internship-follow-ups";
+import { markFailedPayments } from "@/lib/payment-trouble";
 import { getPrisma } from "@/lib/prisma";
 import { REAL_USER } from "@/lib/real-user";
 
@@ -50,6 +51,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export async function listAgentLeads(
   filter: { since: Date } | { applicationId: string },
 ): Promise<AgentLead[]> {
+  // First, so a payment that has just failed is in this answer.
+  if ("since" in filter) await markFailedPayments();
   const now = new Date();
   const since = "since" in filter ? filter.since : null;
   const prisma = getPrisma();

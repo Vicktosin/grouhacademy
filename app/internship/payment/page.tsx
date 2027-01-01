@@ -58,6 +58,21 @@ export default function InternshipPaymentPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Back from Paystack without paying: noted once, so we can offer help.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const reference = url.searchParams.get("cancelled");
+    if (!reference) return;
+    url.searchParams.delete("cancelled");
+    window.history.replaceState(window.history.state, "", url);
+    void fetch("/api/internship/payment/cancelled", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, []);
+
   async function applyPromo(event: React.FormEvent) {
     event.preventDefault();
     setCheckingPromo(true);

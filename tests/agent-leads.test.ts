@@ -37,6 +37,14 @@ test("payment beats everything before it", () => {
   assert.deepEqual(stage({ attempts, payment: pay("PAID", 6) }), { stage: "PAID", since: at(6) });
 });
 
+test("a payment that failed or was cancelled, until they try again or it goes through", () => {
+  for (const status of ["FAILED", "CANCELLED"]) {
+    assert.deepEqual(stage({ payment: pay(status, 5) }), { stage: "PAYMENT_FAILED", since: at(5) });
+    assert.equal(stage({ trial: { ...pay(status, 5), endsAt: null, completedAt: null } })?.stage, "PAYMENT_FAILED");
+    assert.equal(stage({ payment: pay(status, 5), trial: { ...pay("PENDING", 6), endsAt: null, completedAt: null } })?.stage, "PAYMENT_STARTED");
+  }
+});
+
 test("trial: started, running, ended by time or by finishing", () => {
   const trial = (over: object) => ({ ...pay("PAID", 2), endsAt: at(20), completedAt: null, ...over });
   assert.equal(stage({ trial: { ...pay("PENDING", 2), endsAt: null, completedAt: null } })?.stage, "PAYMENT_STARTED");
@@ -53,8 +61,8 @@ test("refunds are left alone", () => {
 });
 
 test("every agent endpoint checks the key first", () => {
-  for (const file of ["leads", "catalog"]) {
-    const source = readFileSync(`app/api/agent/${file}/route.ts`, "utf8");
+  for (const file of ["leads/route.ts", "catalog/route.ts", "card/route.tsx"]) {
+    const source = readFileSync(`app/api/agent/${file}`, "utf8");
     const handlers = source.split(/export async function (?:GET|POST)/).slice(1);
     assert.ok(handlers.length > 0);
     for (const body of handlers)
